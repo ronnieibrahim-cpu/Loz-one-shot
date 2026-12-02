@@ -7,7 +7,7 @@ import {
 import { F, getTileDef } from '../world/tileset.js';
 import { TILE } from '../core/screen.js';
 import { FP_ONE, sp } from '../core/fixed.js';
-import { sprites } from '../gfx/art.js';
+import { sprites, tiles } from '../gfx/art.js';
 import { drawText } from '../gfx/font.js';
 import {
   addRupees, heal, addBombs, addReefseeds, addBottles, addKey, giveItem, addHeartContainer,
@@ -29,7 +29,8 @@ import {
   LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES,
   FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES,
   BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES,
-  STANDER_SWAY_HOLD,
+  STANDER_SWAY_HOLD, SCRUB_NOTICE, SCRUB_RISE_FRAMES, SCRUB_SWAY_FRAMES, SCRUB_TALK_FRAMES,
+  SCRUB_BUSH_UP, SCRUB_BUSH_TALK,
 } from '../data/feel.js';
 import { MAPS, getMap } from '../world/maps.js';
 import { tradeName } from '../data/trade.js';
@@ -896,6 +897,134 @@ export class Parrot extends NPC {
   }
 }
 defineEntity('parrot', (x, y, o) => new Parrot(x, y, o));
+
+// --------------------------------------------------------------------------
+// THE BUSINESS SCRUB (S256). Seasons' INTERAC_BUSINESS_SCRUB (businessScrub.s):
+// a merchant who lives under a bush in a cave, selling one thing. Hidden, he
+// is only his bush — a sprite copy of the cave's own bush tile
+// (TILEINDEX_DUNGEON_BUSH, `cvBush`), so the cave looks like it has a bush in
+// it. When Link comes within SCRUB_NOTICE (|dx| + |dy|), he pops up with the
+// bush riding SCRUB_BUSH_UP px up his head and sways; spoken to, he talks
+// with it SCRUB_BUSH_TALK px up and asks Yes or No. When Link goes, he ducks
+// back under. His tile is solid, as objectMakeTileSolid makes it, so Link
+// slides round him as round a rock.
+//
+// The cartridge's order: too few Rupees says so (TX_4507), then a bag
+// already full (TX_4508), and a sale takes the Rupees, fills the bag by
+// `count` and plays SND_GETSEED (TX_4505). A bag he cannot fill because
+// there is no bag yet is ours to answer (the cartridge never meets it): he
+// says `need` and does not ask.
+//
+//   ['scrub', 8, 2, { sells: 'seeds', count: 10, price: 20,
+//                     ask, decline, poor, full, need, thanks }]
+//
+// `ask` may be a function of (game, scrub), and `scrub.cost(game)` is the
+// price after the Chandler's Eye — quoted, checked and paid as one number,
+// the shop's own rule.
+// --------------------------------------------------------------------------
+export const SCRUB_STOCK = {
+  seeds: { cap: (g) => g.reefseedCap(), have: (p) => p.reefseeds || 0,
+    give: (g, n) => addReefseeds(g.progress, n, g.reefseedCap()) },
+  bombs: { cap: (g) => g.progress.maxBombs || 0, have: (p) => p.bombs || 0,
+    give: (g, n) => addBombs(g.progress, n) },
+  bottle: { cap: (g) => g.progress.maxBottles || 0, have: (p) => p.bottles || 0,
+    give: (g, n) => addBottles(g.progress, n) },
+};
+
+export class Scrub extends NPC {
+  constructor(x, y, o = {}) {
+    super(x, y, { ...o, sprite: 'npc_scrub_up_0', faceOnTalk: false });
+    // A solid TILE (objectMakeTileSolid), not a person's 12x10 footprint.
+    this.hb = { x: 0, y: 0, w: 16, h: 16 };
+    this.tileLike = true;
+    this.wades = false;
+    this.sells = o.sells || 'seeds';
+    this.count = o.count || 10;
+    this.price = o.price || 20;
+    this.lines = { ask: o.ask, decline: o.decline, poor: o.poor, full: o.full, need: o.need, thanks: o.thanks };
+    // 'hidden', 'rise' (anim 1), 'idle' (anim 4), 'duck' (anim 3), 'talk' (anim 2).
+    this.state = 'hidden';
+    this.t = 0;
+    this.near = false;    // var39: Link is close
+    this.talkFrom = 0;
+  }
+
+  cost(game) { return game.shopPrice(this.price); }
+
+  /** Is Link close enough to bring him up? objectCheckLinkWithinDistance. */
+  linkNear(game) {
+    const pl = game.player;
+    if (!pl) return false;
+    return Math.abs(pl.cx - this.cx) + Math.abs(pl.cy - this.cy) < SCRUB_NOTICE;
+  }
+
+  update(game) {
+    this.frame++;
+    this.t++;
+    if (this.state === 'talk') {
+      // State 2: back to the sway (anim 4) once the last word is read.
+      if (!game.dialogue.active) { this.state = 'idle'; this.t = 0; }
+      return;
+    }
+    const near = this.linkNear(game);
+    if (near && !this.near) { this.near = true; this.state = 'rise'; this.t = 0; }
+    else if (!near && this.near) { this.near = false; this.state = 'duck'; this.t = 0; }
+    if (this.state === 'duck' && this.t >= SCRUB_SWAY_FRAMES) this.state = 'hidden';
+  }
+
+  /** The picture he shows now, or null under his bush. */
+  picture(game) {
+    switch (this.state) {
+      case 'rise': {
+        if (this.t < SCRUB_RISE_FRAMES) return 'npc_scrub_up_0';
+        return Math.floor((this.t - SCRUB_RISE_FRAMES) / SCRUB_SWAY_FRAMES) % 2 ? 'npc_scrub_up_0' : 'npc_scrub_up_1';
+      }
+      case 'idle': return Math.floor(this.t / SCRUB_SWAY_FRAMES) % 2 ? 'npc_scrub_up_0' : 'npc_scrub_up_1';
+      case 'duck': return 'npc_scrub_up_0';
+      // The world stands still while a box is open, so he talks on the
+      // game's own clock.
+      case 'talk': return Math.floor((game.frame - this.talkFrom) / SCRUB_TALK_FRAMES) % 2 ? 'npc_scrub_talk_1' : 'npc_scrub_talk_0';
+      default: return null;
+    }
+  }
+
+  /** How far his bush rides up his head (@bushYOffsets by animParameter). */
+  bushLift() {
+    if (this.state === 'talk') return SCRUB_BUSH_TALK;
+    if (this.state === 'hidden') return 0;
+    return SCRUB_BUSH_UP;
+  }
+
+  say(game, id) { if (id) game.startDialogue(id, this); }
+
+  interact(game) {
+    // Only while he is up (var39): under his bush he is a bush.
+    if (!this.near || this.state === 'talk') return;
+    this.state = 'talk'; this.t = 0; this.talkFrom = game.frame;
+    const p = game.progress, S = SCRUB_STOCK[this.sells], L = this.lines;
+    if (!S || S.cap(game) <= 0) { this.say(game, L.need); return; }
+    game.askDialogue(L.ask, this, ['Yes', 'No'], (pick) => {
+      if (pick !== 0) { this.say(game, L.decline); return; }
+      const price = this.cost(game);
+      if (p.rupees < price) { game.audio.sfx('deny'); this.say(game, L.poor); return; }
+      if (S.have(p) >= S.cap(game)) { this.say(game, L.full); return; }
+      S.give(game, this.count);
+      addRupees(p, -price);
+      game.audio.sfx('gotAmmo');   // SND_GETSEED
+      this.say(game, L.thanks);
+    });
+  }
+
+  draw(ctx, game, ox, oy) {
+    const x = ox + this.x, y = oy + this.y;
+    // His bush first: the cartridge queues the scrub ahead of the bush it
+    // spawns, and the earlier sprite is the one on top.
+    tiles.draw(ctx, 'cvBush', x, y - this.bushLift(), { pal: 'cvBush' });
+    const pic = this.picture(game);
+    if (pic) sprites.draw(ctx, pic, x, y);
+  }
+}
+defineEntity('scrub', (x, y, o) => new Scrub(x, y, o));
 
 // --------------------------------------------------------------------------
 // A race (S155 side content): a `racer` who starts the clock and a

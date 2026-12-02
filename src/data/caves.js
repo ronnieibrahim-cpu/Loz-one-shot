@@ -233,6 +233,12 @@ export function installCaves() {
           // Its Piece of Heart moved to the Wind Shelf's sea cave (S155, side
           // content); a rupee keeps the spot.
           ['pickup', 4, 1, { kind: 'rupee20' }],
+          // A business scrub (S256): a Bottled Tide by the salt pans that
+          // keep its case, cheaper than the shop's. (The Palace below has no
+          // sealed sea; a bottle is for the dungeons' boss rooms and the
+          // rooms that pin the tide.)
+          ['scrub', 8, 6, { sells: 'bottle', count: 1, price: 30, ask: 'scrubTideAsk', need: 'scrubTideNeed',
+            decline: 'scrubDecline', poor: 'scrubPoor', full: 'scrubFull', thanks: 'scrubThanks' }],
         ],
         readable: [[7, 2, 'A palace notice, half finished: "The rest of the palace is underwater. Don\'t go looking!"']],
         warps: [
@@ -366,6 +372,11 @@ export function installCaves() {
         ],
         entities: [
           ['chest', 4, 3, { rupees: 50 }],
+          // A business scrub (S256) under the bush at the back: the only
+          // place in the world that sells Reefseeds, a short walk from the
+          // Drowned Wood Shrine that teaches them.
+          ['scrub', 5, 2, { sells: 'seeds', count: 10, price: 20, ask: 'scrubSeedsAsk', need: 'scrubSeedsNeed',
+            decline: 'scrubDecline', poor: 'scrubPoor', full: 'scrubFull', thanks: 'scrubThanks' }],
         ],
         warps: [{ x: 5, y: 7, to: { map: 'overworld', floor: 0, rx: 7, ry: 5, px: 80, py: 64, dir: 'down' } }],
       },
@@ -511,6 +522,10 @@ export function installCaves() {
         ],
         entities: [
           ['chest', 4, 3, { rupees: 100 }],
+          // A business scrub (S256): bombs on the far shore, ten for less
+          // than the shop asks, for whoever finds the stair under the bush.
+          ['scrub', 7, 2, { sells: 'bombs', count: 10, price: 30, ask: 'scrubBombsAsk', need: 'scrubBombsNeed',
+            decline: 'scrubDecline', poor: 'scrubPoor', full: 'scrubFull', thanks: 'scrubThanks' }],
         ],
         warps: [{ x: 5, y: 6, to: { map: 'overworld', floor: 0, rx: 14, ry: 9, px: 64, py: 48, dir: 'down' } }],
       },

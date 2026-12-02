@@ -158,7 +158,7 @@ const r = await page.evaluate(async ([pieces]) => {
   const bird = (c) => g.entities.find(e => e instanceof obj.Parrot && e.colour === c);
   const round = (c, n) => { const b = bird(c); const s = []; for (let i = 0; i < n; i++) s.push(talk(b)); return s; };
   out.found = ['green', 'blue', 'red', 'orange'].filter(c => bird(c));
-  out.greenFresh = round('green', 17);
+  out.greenFresh = round('green', bird('green').hearts.length + 1);
   // Take every piece the honest way: set every key the engine wrote above and
   // every flag a paid piece waits on, one at a time, asking after each.
   const greenSpec = bird('green').hearts;
@@ -168,13 +168,13 @@ const r = await page.evaluate(async ([pieces]) => {
     else for (const k of obj.heartPieceKeys(...hh.at.split('/'))) g.progress.secrets[k] = true;
     out.greenSteps.push([hh.say, talk(bird('green')), bird('green').pending(g).length]);
   }
-  out.blueFresh = round('blue', 8);
+  out.blueFresh = round('blue', bird('blue').errands.length + 1);
   out.blueSteps = [];
   for (const e of bird('blue').errands) {
     for (const f of e.flags || [e.flag]) g.progress.flags[f] = true;
     out.blueSteps.push([e.say, bird('blue').pending(g).includes(e.say), talk(bird('blue'))]);
   }
-  out.orange = round('orange', 10);
+  out.orange = round('orange', bird('orange').tips.length + 1);
   // RED at every stage of the Chain.
   out.red = [];
   const { getText } = await import('/src/game/dialogue.js');

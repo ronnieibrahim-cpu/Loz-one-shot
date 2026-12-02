@@ -1139,6 +1139,11 @@ PICKS = [
     meta('cvDoor', 0x36, "the way out in the south wall, Holodrum's caves", 'cave'),
     meta('cvPot', 0x10, "the pot, Holodrum's caves", 'cave'),
     meta('cvRock', 0x15, "the rock, Holodrum's caves", 'cave'),
+    # The bush a business scrub hides under (S256): businessScrub.s's subid
+    # $80 mimics TILEINDEX_DUNGEON_BUSH ($20, 'dungeons, indoors only') in a
+    # cave, drawn as a sprite riding on his head. Keyed, as a sprite's colour
+    # 0 is see-through.
+    meta('cvBush', 0x20, "the bush (TILEINDEX_DUNGEON_BUSH), Holodrum's caves", 'cave'),
     meta('cvStairsDown', 0x45, "the stair down, Holodrum's caves", 'cave'),
     meta('cvStairsUp', 0x44, "the stair up, Holodrum's caves", 'cave'),
     meta('cvDoorN', 0x34, "the way out in the north wall, Holodrum's caves", 'cave'),
@@ -1162,7 +1167,7 @@ PICKS = [
 # border-connected run IS the tile.
 # `uStatue` is not in it (S162): Mermaid's Cave's magenta block fills its
 # whole cell, so its dark faces ARE its border run, and keying ate them.
-KEY_BACKGROUND = {'hPot', 'hStatue', 'nPot', 'nStatue', 'uPot', 'urn', 'gPot', 'cPot', 'bPot', 'bStatue', 'xPot', 'xStatue', 'rPot', 'rStatue', 'kPot', 'kStatue', 'holdPot'}
+KEY_BACKGROUND = {'cvBush', 'hPot', 'hStatue', 'nPot', 'nStatue', 'uPot', 'urn', 'gPot', 'cPot', 'bPot', 'bStatue', 'xPot', 'xStatue', 'rPot', 'rStatue', 'kPot', 'kStatue', 'holdPot'}
 # THE OVERWORLD'S SCENERY (S238) is keyed by COLOUR, not by a flood from the
 # edge: Seasons' sand (#ffff73) and the two greens of the grass tufts it sows
 # in it are the ground, wherever they are in the tile, and become `.`. What

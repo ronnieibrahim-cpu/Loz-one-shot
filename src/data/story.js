@@ -323,6 +323,21 @@ export const DIALOGUE = {
   parrotTipBlanks: 'Squawk! Blank charms come up when you dredge the seafloor. The scrimshander in the square carves them!',
   parrotTipMaku: 'Squawk! Lost? The Maku Tree always knows where you should go next!',
   parrotTipLow: 'Squawk! The sea leaves things behind at LOW tide. Walk the wet sand and look!',
+  parrotTipScrubs: 'Squawk! A bush growing in a cave? Walk right up to it! The one under the islet in Stump Pool sells Reefseeds!',
+
+  // THE BUSINESS SCRUBS (S256): Seasons' merchants who live under a bush in a
+  // cave. Each sells one thing; the price is the scrub's own `cost`, so the
+  // Chandler's Eye shows in what he asks.
+  scrubSeedsAsk: (g, s) => `Psst! Don't run off! Reefseeds, fresh off the reef! ${s.count} for ${s.cost(g)} Rupees. Want some?`,
+  scrubBombsAsk: (g, s) => `Whoa, a customer! Bombs! The shop's too far off for these parts. ${s.count} for ${s.cost(g)} Rupees. Buy some?`,
+  scrubTideAsk: (g, s) => `Shh, keep it down! A Bottled Tide! It moves the sea where the conch can't. Only ${s.cost(g)} Rupees! Want one?`,
+  scrubSeedsNeed: 'Psst! I sell Reefseeds! ...You haven\'t got anything to throw them with. Come back when you do!',
+  scrubBombsNeed: 'Whoa, a customer! I sell bombs! ...But you\'ve got no bag to keep them in. Come back with one!',
+  scrubTideNeed: 'Shh! I sell the sea in bottles! ...You\'ve got no case to carry one. Come back with one!',
+  scrubDecline: 'Hmph! Fine, then. I\'ll be under my bush if you change your mind.',
+  scrubPoor: 'Hey! You don\'t have enough Rupees! No Rupees, no deal!',
+  scrubFull: 'You can\'t carry any more than that! Come back when you\'ve used some up.',
+  scrubThanks: 'Pleasure doing business! Don\'t go telling the shop about me!',
 };
 
 const CUTSCENES = {

@@ -10825,6 +10825,25 @@ export const DUNGEON_THEME_ART = {
     1113322222223311
     1111133333331111`,
 
+  // the bush (TILEINDEX_DUNGEON_BUSH), Holodrum's caves — Seasons tileset $31 (Holodrum's caves), metatile $20
+  cvBush: `
+    ................
+    .......22.......
+    .22...2112...22.
+    .212.211112.212.
+    .21122122122112.
+    .21212211221212.
+    .21121211212112.
+    ..211221122112..
+    ...2222222222...
+    ..211222222112..
+    .21121212222112.
+    .21112112121112.
+    .22222111122222.
+    .....211112.....
+    ......2222......
+    ................`,
+
   // the stair down, Holodrum's caves — Seasons tileset $31 (Holodrum's caves), metatile $45
   cvStairsDown: `
     2222222222222222
@@ -11455,6 +11474,7 @@ export const DUNGEON_THEME_PALETTES = {
   cvDoor: ['#bd7b00', '#733100', '#000000', '#000000'],
   cvPot: ['#ffd68c', '#9c8463', '#843100', '#000000'],
   cvRock: ['#ffd68c', '#9c8463', '#843100', '#000000'],
+  cvBush: ['#9c8463', '#10ad42', '#000000', '#000000'],
   cvStairsDown: ['#e7ad39', '#bd7b00', '#733100', '#000000'],
   cvStairsUp: ['#e7ad39', '#bd7b00', '#733100', '#000000'],
   cvDoorN: ['#bd7b00', '#733100', '#000000', '#000000'],

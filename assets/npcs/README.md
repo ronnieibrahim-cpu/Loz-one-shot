@@ -21,6 +21,7 @@ and standard sprite palette 0 (the tables are read from
 | `spr_zelda_1.png` | `gfx_compressible/common/` | the walking townsfolk: Holly ($70, base $00) |
 | `spr_talon_sunkencitygirl.png`, `spr_mrsruul_villagers.png` | `gfx_compressible/seasons/` | the townsfolk who stand (S256): Sennit as INTERAC_FICKLE_GIRL ($2e, gfx $45, base $1c, palette 2) and Wick as INTERAC_FLOODED_HOUSE_GIRL ($8a, gfx $37, base $16, palette 1), each in its own default animation (`rip-npcs.py` STANDERS) |
 | `spr_goron_parrot.png` | `gfx_compressible/seasons/` | the four parrots of the Parrots' Roost (S256): INTERAC_BIRD ($2a, gfx $46, base $14), subids 0-3, one palette each, in their own two-frame idle (`rip-npcs.py` STANDERS) |
+| `spr_hostilescrub.png` | `gfx_compressible/common/` | the business scrubs (S256): INTERAC_BUSINESS_SCRUB ($ce, gfx $71, base $00, palette 5), oam frames 1-4 — up and swaying, and talking (`rip-npcs.py` `cartridge_frames`); his bush is the cave tileset's own `cvBush` (`rip-dungeon-themes.py`) |
 
 The walkers all use the four-way walk Seasons' townsfolk share,
 `interaction3eOamDataPointers` (two frames each up, right, down, left, each held

@@ -154,6 +154,9 @@ export const REQUIRED_SPRITES = {
     'npc_seakid_0', 'npc_woodkid_0', 'npc_woodkid_1',
     'npc_parrot_green_0', 'npc_parrot_green_1', 'npc_parrot_blue_0', 'npc_parrot_blue_1',
     'npc_parrot_red_0', 'npc_parrot_red_1', 'npc_parrot_orange_0', 'npc_parrot_orange_1',
+    // The business scrub (S256), INTERAC_BUSINESS_SCRUB's oam frames 1-4:
+    // up and swaying, and talking.
+    'npc_scrub_up_0', 'npc_scrub_up_1', 'npc_scrub_talk_0', 'npc_scrub_talk_1',
   ],
 
   // ---- pack: sprites-races.js ------------------------------------------

@@ -4052,7 +4052,7 @@ function installHouses() {
       chain: { start: 'parrotChainStart', next: 'parrotChainNext', done: 'parrotChainDone' } }],
     ['parrot', 8, 4, { colour: 'orange', perched: true,
       tips: ['parrotTipSlide', 'parrotTipSigns', 'parrotTipSpin', 'parrotTipShield', 'parrotTipThrow',
-        'parrotTipWalls', 'parrotTipBlanks', 'parrotTipMaku', 'parrotTipLow'] }],
+        'parrotTipWalls', 'parrotTipBlanks', 'parrotTipMaku', 'parrotTipLow', 'parrotTipScrubs'] }],
   ], { rx: 7, ry: 7, px: 64, py: 88 }, [
     // Seasons' bird house stands its birds along both walls; these four perch
     // on stools there, a shelf and the clock on the north wall, a rug between.
