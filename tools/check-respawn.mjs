@@ -440,8 +440,10 @@ console.log('\n--- 10. a load does not move the point a death goes back to ---')
     g.mapId = undefined;
     const loaded = g.loadGame(g.slot);
     const afterLoad = JSON.parse(JSON.stringify(g.progress.respawn));
+    // S256: and the load itself starts there, as Seasons' does.
+    const loadedAt = { map: g.mapId, key: g.room.key, x: g.player.x, y: g.player.y };
     g.respawn();
-    return { atMouth, deep, loaded, afterLoad,
+    return { atMouth, deep, loaded, afterLoad, loadedAt,
       diedTo: { map: g.mapId, key: g.room.key } };
   });
   check('the save was made deep in the dungeon, not at its mouth',
@@ -453,6 +455,12 @@ console.log('\n--- 10. a load does not move the point a death goes back to ---')
     JSON.stringify(r.afterLoad));
   check('so a death after a load still goes to the DUNGEON MOUTH',
     r.diedTo.map === 'd1' && r.diedTo.key === '0,3,7', JSON.stringify(r.diedTo));
+  // A LOADED GAME STARTS WHERE A DEATH WOULD (S256): Seasons' initializeGame
+  // puts Link at wDeathRespawnBuffer, not where he saved — which is also what
+  // makes a save made inside a trap impossible to be stuck in.
+  check('and the loaded game itself starts at the dungeon mouth, at the point, as in Seasons',
+    r.loadedAt.map === 'd1' && r.loadedAt.key === '0,3,7'
+      && r.loadedAt.x === r.atMouth.px && r.loadedAt.y === r.atMouth.py, JSON.stringify(r.loadedAt));
 }
 
 // --------------------------------------------------------------------------

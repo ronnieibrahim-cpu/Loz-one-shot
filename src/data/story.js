@@ -57,14 +57,29 @@ export const DIALOGUE = {
   // the Tide Bell's own rope, once one Essence has woken her enough to work.
   // Master Sword after all five — the sixth is Nereth's own and there is no
   // coming back to her for it.
-  makuWait: 'Hoo... You\'re small, and the sea is big. Bring me an Essence of the Tide, and something that belonged to the old Bell.',
   makuBlocked: 'That\'s the Bell\'s own rope! But my roots are still asleep... Bring me one Essence of the Tide first.',
   makuTree: 'Hoo hoo! The Bell\'s own rope! Hold still... There! The Resonance Rod. Ring it, and every sunken bell will answer.',
-  makuAfter: 'Bring me five Essences, Link. Then I\'ll open the road to the Keep and go back to sleep.',
   // Said on every visit after the road is open. The tree has done its part and
   // says so; the seal on the Abyss Stair is already split by the time the
   // player walks back out to it.
   makuOpened: 'The road to the Keep is open. Hurry along! I\'m going back to sleep.',
+  // WHERE NEXT (S256). Seasons' Maku Tree tells Link where the next Essence
+  // waits every time he comes back to her; ours said "bring me five" for the
+  // whole middle of the game, and Farore's word after each Essence was said
+  // once and gone. She now repeats it: who to ask for the next key, and once
+  // he holds it, where its door is (MakuTree.hintFor). The `b` line of each
+  // pair is the one for when the key is already in his hand.
+  makuHint1: 'Hoo... Farore is waiting in her shrine on Tern Point, down the south shore. She has a piece of the Bell for you.',
+  makuHint1b: 'Hoo... The Tidewash Grotto is east, out on the Shallows. Sound your conch for LOW tide and walk the sandbar over.',
+  makuHint2: 'Hoo hoo! One Essence! The fisherman at Sandpiper Row knows the reef better than anyone. Go and see him.',
+  makuHint2b: 'The Coral Spire is out on the reef, north of Sandpiper Row, past the gap. The Coral Key opens it.',
+  makuHint3: 'The Bogwater Sanctum is locked. The old man in the village square was there when they locked it. Ask him!',
+  makuHint3b: 'The Sanctum is west, past the cracked cliff. You can walk the bog at LOW tide.',
+  makuHint4: 'The Cistern up on the Kell is locked too. The Salters got their water from it. Ask the Salter down by the village well.',
+  makuHint4b: 'The Cistern is up on the Kell. Go north through the Deep Cut, then west along the cliffs.',
+  makuHint5: 'The digger in the village square has been itching to dig for a week. Go and see him!',
+  makuHint5b: 'The Shrine is in the Drowned Wood. Take the wood road north of the village.',
+  makuHintRope: 'Five Essences, and my roots still can\'t feel the Bell! Bring me its rope. Ossa\'s chain of trades ends with it.',
 
 
   // ---- the Coastwise Chain -------------------------------------------------
@@ -263,6 +278,51 @@ export const DIALOGUE = {
   fisher1After: 'The sea comes and goes right on time now. Funny... I\'d gotten used to the old one!',
   reefFisherAfter: 'The reef\'s been calmer lately. The fish are back where they belong!',
   salterElderAfter: 'Salt\'s winning again up at the pans. Not that I\'d call that good news. I don\'t call anything good news.',
+
+  // ---- the Parrots' Roost (S256) -----------------------------------------
+  // Four of Seasons' hint birds in the house in Palisade Row that nobody used
+  // to open. Each knows one kind of thing and, on each visit, tells the next
+  // one of it Link has not done yet, round and round (objects.js Parrot):
+  // GREEN the Pieces of Heart out in the world, BLUE who has lost something,
+  // RED the Coastwise Chain's next step, ORANGE how things work.
+  parrotHeartBluff: 'Squawk! A Piece of Heart sits in the Bluff Grotto. Its door is on West Bluff, just west of the village!',
+  parrotHeartReefHollow: 'Squawk! The Reef Hollow, a cave on the Sunken Reef, has a Piece of Heart on its seafloor. Go at LOW tide!',
+  parrotHeartShellFlats: 'Squawk! A Piece of Heart is lying right out in the open on Shell Flats. Go and pick it up!',
+  parrotHeartOuterCoral: 'Squawk! There\'s a Piece of Heart out on the Outer Coral, past the reef. The sea covers it at HIGH tide!',
+  parrotHeartRace: 'Squawk! The kid on South Bluff races people to Pip on the sandbar. Only at LOW tide, and don\'t stop running!',
+  parrotHeartDollars: 'Squawk! The beachcomber in Sandpiper Cottage wants five sand dollars from the dunes. Only LOW tide shows them!',
+  parrotHeartSteps: 'Squawk! The bog-keeper in Reedbank dares people across his pool in three conch calls. Talk to him at LOW tide!',
+  parrotHeartDive: 'Squawk! Dov at the Wrecked Hull lost five casks in the deep pool. Walk the seafloor and bring them up in one breath!',
+  parrotHeartSlackwater: 'Squawk! High on the Wind Shelf, up on the Kell, a sea cave hides in the cliff. Its mouth only shows at LOW tide!',
+  parrotHeartRootCellar: 'Squawk! In Rootwater, in the Drowned Wood, a rock face has a crack in it. Bomb it, and mind the tide inside!',
+  parrotHeartWitch: 'Squawk! Something\'s buried by the bog witch\'s hut in the Marsh. Fish for it with your Dredge Line!',
+  parrotHeartDrownedShore: 'Squawk! Something\'s buried on the Drowned Shore. Ring your Rod by the bell there, and listen!',
+  parrotHeartVault: 'Squawk! Under the Salt Pan Vault there\'s a lower vault, and a salt ghost at the bottom. Fight it at HIGH tide!',
+  parrotHeartEyrie: 'Squawk! A harpy roosts in the Gullwind Eyrie, up the north cliff of Kell Corner. Bring the Ferryman\'s Coin!',
+  parrotHeartChapel: 'Squawk! The Sunken Palace has a chapel behind a drowned wall. Pin its whirlpools with the Anchor, then swim over!',
+  parrotHeartThalassor: 'Squawk! Something big sleeps under the Sunken Palace\'s Throne Pool. Ride its whirlpool down at HIGH tide!',
+  parrotHeartsDone: 'Squawk! You\'ve found every Piece of Heart out in the world! Any others are down in the dungeons.',
+  parrotLedger: 'Squawk! The shopkeeper lost his ledger in a gale. It blew down onto the South Sands!',
+  parrotBogWater: 'Squawk! The mum in the house on the square wants the jar her husband left filling at Bog Head, in the Marsh!',
+  parrotKite: 'Squawk! Her boy\'s kite is stuck up a tree in Bluff Hollow. A good gust of wind would bring it down!',
+  parrotLetters: 'Squawk! At LOW tide, bottles wash up on the beaches with letters in them. Take each one to the person it\'s for!',
+  parrotBuoys: 'Squawk! A sailor in Sunken Cove plays tunes on the bell buoys. Ring them back to him with your Rod!',
+  parrotPool: 'Squawk! A Kelper at the Drowned Ring dares people to grow stakes on his floats before the clock runs out!',
+  parrotLamp: 'Squawk! The lighthouse keeper on the Drowned Shore lost three parts of his lamp to the sea. Help him!',
+  parrotErrandsDone: 'Squawk! Nobody\'s lost anything! Nobody wants anything! It\'s so quiet. I don\'t like it!',
+  parrotChainStart: 'Squawk! Ossa, the net-mender on Village Shore, has something she doesn\'t want. Go and ask her!',
+  // The Chain's live step, read off the placed traders (Parrot.chainHint).
+  parrotChainNext: (game, npc) => `Squawk! Somebody in ${npc.chainPlace(game)} would trade for your ${npc.chainItem(game)}!`,
+  parrotChainDone: 'Squawk! Ossa\'s chain is done, and the Maku Tree\'s got her rope. Everybody\'s happy!',
+  parrotTipSlide: 'Squawk! Walk into the corner of a wall and you\'ll slip round it. No need to line yourself up!',
+  parrotTipSigns: 'Squawk! A sign only reads from the front. Stand below it and face it!',
+  parrotTipSpin: 'Squawk! Hold the sword button and the blade stays out. Let go when it flashes and you\'ll spin!',
+  parrotTipShield: 'Squawk! Hold up your shield and some enemies bounce right off it!',
+  parrotTipThrow: 'Squawk! A pot or a rock thrown at an enemy hurts it!',
+  parrotTipWalls: 'Squawk! Once you can swim, a low wall is no wall at all at HIGH tide!',
+  parrotTipBlanks: 'Squawk! Blank charms come up when you dredge the seafloor. The scrimshander in the square carves them!',
+  parrotTipMaku: 'Squawk! Lost? The Maku Tree always knows where you should go next!',
+  parrotTipLow: 'Squawk! The sea leaves things behind at LOW tide. Walk the wet sand and look!',
 };
 
 const CUTSCENES = {

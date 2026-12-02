@@ -76,6 +76,33 @@ export const WALK_SPEED = 256;
  *  until S147, on the strength of nobody having looked. */
 export const DIAGONAL_FACTOR = Math.SQRT1_2;
 
+// THE CORNER SLIDE. Seasons does not stop Link dead when he walks square into
+// the edge of a wall: specialObjectUpdatePositionGivenVelocity runs
+// @tileEdgeAdjust (object_code/common/specialObjects/link.s, slideAngleTable
+// in code/bank0.s), which turns a straight walk into a sideways one, at the
+// same speed, whenever only ONE of his two leading probe points is in a wall,
+// and keeps doing so until both are clear. His probes, from his centre
+// (calculateAdjacentWallsBitset's @overworldOffsets): walking up or down they
+// are 3 px left and 2 px right of it; walking left or right, level with it and
+// 5 px below. Against our box (TOP_HB, x 3..12 and y 8..14 of the sprite, the
+// centre being 8,8) that is how many pixels of box an obstacle may cover on
+// one side and still be slid round rather than walked into. Terrain and the
+// things the cartridge draws as tiles (chests, signs, blocks, torches) are
+// slid round; a person is not (they are objects there, and S147's Sennit note).
+/** px — walking up or down, the most of Link's box (from either side) a wall
+ *  may cover and still be slid round. derived: probes at centre-3 and
+ *  centre+2 against the box's 10 px; a wall over the outer 1..2 px he walks
+ *  past untouched in the cartridge, 3..7 he slides, 8 or more stops him. */
+export const SLIDE_REACH_V = 7;
+/** px — walking left or right, the most of the box a wall below him may cover
+ *  and still be slid round (he slides UP). derived: the lower probe row is
+ *  centre+5, the box's last row centre+6. */
+export const SLIDE_REACH_UP = 6;
+/** px — walking left or right, the most of the box a wall above him may cover
+ *  and still be slid round (he slides DOWN). derived: the upper probe row is
+ *  the box's top row, centre+0, and the lower one centre+5. */
+export const SLIDE_REACH_DOWN = 5;
+
 /**
  * tiles — how far to either side of a doorway the doorway pull reaches.
  *
@@ -1633,6 +1660,12 @@ export const BOSS_MUSIC_RESUME_FRAMES = 220;
  *  interactionAnimation51d97 (data/seasons/interactionAnimations.s in
  *  oracles-disasm), holds each oam frame $10 frames. */
 export const FARORE_SWAY_HOLD = 16;
+
+/** f — how long a standing townsperson cut from Seasons (rip-npcs.py
+ *  STANDERS, S256) holds each frame of a two-frame idle. derived:
+ *  INTERAC_FLOODED_HOUSE_GIRL's default animation 4 is the same
+ *  interactionAnimation51d97 as Farore's sway, $10 frames a frame. */
+export const STANDER_SWAY_HOLD = 16;
 
 /** f — how often a wandering NPC picks a new direction. guessed. */
 export const NPC_WANDER_PERIOD = 90;

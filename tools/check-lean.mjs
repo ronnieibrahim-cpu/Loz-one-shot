@@ -100,13 +100,18 @@ const world = await page.evaluate(async () => {
         signs.push({ enter: [map.id, f, rx, ry, s[1] * 16, s[2] * 16 + 16, 'up'], text: s[3] && s[3].text, at: `${map.id}/${key} ${s[1]},${s[2]}`, sides: besides(s[1], s[2]) });
       }
       const indoors = map.id !== 'overworld';
-      const want = (kind, tx, ty) => {
+      const want = (kind, tx, ty, ex) => {
         if (found[kind]) return;
         const b = besides(tx, ty);
+        // SQUARELY in front of a thing that is not on the grid (S256): the
+        // lighthouse lamp stands half a tile over, and Link put on the tile
+        // beside its middle met its edge with one pixel of his box, which
+        // stopped him only while he could not slide round a corner.
+        if (b.length && ex != null && (b[0].dir === 'up' || b[0].dir === 'down')) b[0].x = ex;
         if (b.length) found[kind] = { enter: [map.id, f, rx, ry, b[0].x, b[0].y, b[0].dir], dir: b[0].dir, at: `${map.id}/${key} ${tx},${ty}` };
       };
       for (const e of g.entities) {
-        if (indoors && e instanceof Torch && !e.lit) want('torch', Math.floor(e.cx / 16), Math.floor(e.cy / 16));
+        if (indoors && e instanceof Torch && !e.lit) want('torch', Math.floor(e.cx / 16), Math.floor(e.cy / 16), e.x);
       }
       for (let ty = 0; ty < g.room.th; ty++) for (let tx = 0; tx < g.room.tw; tx++) {
         const name = g.room.baseName(tx, ty), d = getTileDef(name);

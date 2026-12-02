@@ -1,5 +1,36 @@
 # NPCs — objective #5, npc-detail
 
+## S256: every face its own, and a new kind of townsperson
+
+**The census below is S63's and stale in its numbers**; this is the state now.
+The cartridges hold far more townsfolk than the spriters-resource sheet did:
+both are cut straight from Seasons' own graphics and interaction data now
+(`tools/rip-npcs.py` WALKERS and STANDERS, `assets/npcs/README.md`), so a
+character's look is a choice of cast, not a hunt for unclaimed blobs.
+
+- **No two people share a face** except the two Salters, who wear their clan's
+  hood on purpose (S63's call, kept). Recast at S256: the Sandpiper Row
+  fisherman (Coral Key) is Seasons' burly treasure hunter (`walk: 'hunter'`);
+  the lighthouse keeper is the white-bearded old man (`walk: 'mayor'`); Wick
+  is INTERAC_FLOODED_HOUSE_GIRL (`npc_woodkid_*`, swaying) and Sennit is
+  INTERAC_FICKLE_GIRL (`npc_seakid_0`).
+- **The Parrots' Roost** (`houseRoost`, the Palisade Row house nobody used to
+  open): four of Seasons' hint birds (INTERAC_BIRD $2a, subids 0-3), standing
+  along both walls as Seasons stands them. GREEN tells the next Piece of Heart
+  outside the dungeons, BLUE the next errand, RED the Coastwise Chain's next
+  trader, ORANGE how things work; each goes round what is left on every visit
+  (`objects.js` Parrot, `tools/check-parrots.mjs`).
+- **The Maku Tree** says where to go next on every visit with nothing to hand
+  over (`hints` on her placement; `check-dialogue` proves 13 states).
+
+To cast another townsperson: render candidates with the interaction's own
+data (default animation, tile base, palette — `cartridge_npc`), add a
+STANDERS or WALKERS row, re-emit, add the sprite names to
+`src/data/sprite-manifest.js`, and credit the graphics file.
+
+---
+
+
 `docs/prompts/STATE.md`'s rotation item 5: "every NPC has a unique sprite
 and >=2 dialogue states." This file is the census `tools/check-drift.mjs`'s
 npc-detail section measures against — read straight off `MAPS` (every

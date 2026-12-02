@@ -96,15 +96,32 @@ def _dws(ls, label):
     return out
 
 
-def cartridge_npc(interaction, gfx):
+def _interaction_data(interaction, subid=None):
+    """(gfx header, b1, b2) for an interaction, or for one subid of an
+    interaction whose data is a subid table (m_InteractionSubidData)."""
+    ls = _lines('interactionData.s')
+    for l in ls:
+        m = re.search(r'/\* \$%02x \*/ m_InteractionData (\S+)(?: \$(\w+) \$(\w+))?' % interaction, l)
+        if not m:
+            continue
+        if m.group(2) is not None and subid is None:
+            return int(m.group(1)[1:], 16), int(m.group(2), 16), int(m.group(3), 16)
+        rows = []
+        for t in _after(ls, m.group(1)):
+            mm = re.search(r'm_InteractionSubidData \$(\w+) \$(\w+) \$(\w+)', t)
+            if mm:
+                rows.append(tuple(int(mm.group(k), 16) for k in (1, 2, 3)))
+            elif 'SubidDataEnd' in t:
+                break
+        return rows[subid or 0]
+    raise KeyError('no interaction $%02x' % interaction)
+
+
+def cartridge_npc(interaction, gfx, subid=None):
     """[(name suffix, rows, ramp)] for an interaction's default animation, one
     16x16 cell per distinct oam frame, the object's position at (8, 8)."""
     from PIL import Image
-    for l in _lines('interactionData.s'):
-        m = re.search(r'/\* \$%02x \*/ m_InteractionData \$(\w+) \$(\w+) \$(\w+)' % interaction, l)
-        if m:
-            b1, b2 = int(m.group(2), 16), int(m.group(3), 16)
-            break
+    _, b1, b2 = _interaction_data(interaction, subid)
     anims = _lines('interactionAnimations.s')
     label = 'interaction%02xAnimations' % interaction
     anim = _dws(anims, label)[b2 & 0x0f]
@@ -193,6 +210,26 @@ WALKERS = {
 }
 WALK_FRAMES = {'u': (0, 1), 's': (2, 3), 'd': (4, 5)}
 
+# THE TOWNSFOLK WHO STAND (S256). Two children traders shared one hooded
+# figure off the races sheet; each is now a Seasons townsperson of its own,
+# cut by `cartridge_npc` from its interaction's default animation:
+#   name       INTERAC                      graphics (interactionData.s)
+STANDERS = {
+    # $2e INTERAC_FICKLE_GIRL: gfx $45 base $1c, palette 2 — the girl in red
+    # with her hair in bunches. Sennit, the Sandpiper Row kid.
+    'seakid': (0x2e, 'spr_talon_sunkencitygirl.png'),
+    # $8a INTERAC_FLOODED_HOUSE_GIRL: gfx $37 base $16, palette 1 — the
+    # dark-haired girl in blue. Wick, the child in the Drowned Wood.
+    'woodkid': (0x8a, 'spr_mrsruul_villagers.png'),
+    # $2a INTERAC_BIRD, the birds of Seasons' hint house (group 1 room $84):
+    # gfx $46 base $14, one palette per subid, two frames held $10 each. The
+    # Parrots' Roost in Palisade Row (S256), one colour to a kind of secret.
+    'parrot_green': (0x2a, 'spr_goron_parrot.png', 0),
+    'parrot_blue': (0x2a, 'spr_goron_parrot.png', 1),
+    'parrot_red': (0x2a, 'spr_goron_parrot.png', 2),
+    'parrot_orange': (0x2a, 'spr_goron_parrot.png', 3),
+}
+
 
 def cartridge_walkers():
     """{sprite name: (rows, ramp)}: npc_walk_<who>_<u|d|s><0|1>."""
@@ -242,6 +279,13 @@ def main():
     for name, (rows, ramp) in cartridge_walkers().items():
         art[name] = rows
         pals[name] = ramp
+    # TOWNSFOLK WHO STAND (S256), each a Seasons interaction's own default
+    # animation, graphics, tile base and palette, the way Farore is cut: every
+    # distinct oam frame of the idle becomes npc_<name>_<i>.
+    for name, (interaction, gfx, *sub) in STANDERS.items():
+        for i, (rows, ramp) in enumerate(cartridge_npc(interaction, gfx, sub[0] if sub else None)):
+            art['npc_%s_%d' % (name, i)] = rows
+            pals['npc_%s_%d' % (name, i)] = ramp
     art = dict(sorted(art.items()))
     pals = {k: pals[k] for k in art}
 
@@ -267,6 +311,13 @@ def main():
         "// spr_zelda_1), each in its",
         "// interaction's tile base and palette, in the shared four-way walk of",
         '// interaction3eOamDataPointers, from the same disassembly.',
+        '//',
+        "// And the townsfolk who stand (npc_seakid_*, npc_woodkid_*, S256): two",
+        "// of Seasons' own people (INTERAC_FICKLE_GIRL in spr_talon_sunkencitygirl,",
+        "// INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own",
+        "// default animation, tile base and palette, the same way Farore is cut;",
+        "// and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in",
+        "// spr_goron_parrot, subids 0-3, one palette each.",
     ])
     emit_module('src/data/sprites-npcs.js', header, art, pals,
                 'NPC_ART', 'installNpcSprites', 'npc')

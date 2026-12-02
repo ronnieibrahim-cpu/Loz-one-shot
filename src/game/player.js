@@ -15,7 +15,7 @@ import { isSideRoom, updateSideView, settleSideView, sideWet, SIDE_HB } from './
 import { SwordBeam } from './projectile.js';
 import {
   Entity, moveEntity, canOccupy, groundFlags, grassPicture, groundTile, touchingDeep, findSafeTile, DIR_VEC, DIRS, beltUnder,
-  enemyHurtRect, knockVector,
+  enemyHurtRect, knockVector, slideRoundCorner,
 } from './entity.js';
 export { enemyHurtRect };
 import { F, transformFor, getTileDef, resolveTile } from '../world/tileset.js';
@@ -634,6 +634,14 @@ export class Player extends Entity {
     if (dx || dy) {
       const res = moveEntity(game, this, dx * speed, dy * speed);
       this.animT++;
+      // THE CORNER SLIDE (Seasons' @tileEdgeAdjust): walked square into the
+      // end of a wall, he goes round it instead of stopping. Not while he is
+      // squarely against it — that is a push, and it pushes.
+      if (!(dx && dy) && ((res.hitX && dx) || (res.hitY && dy))
+          && !this.facingWall(game, dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'up' : 'down')
+          && slideRoundCorner(game, this, dx, dy, speed)) {
+        res.hitX = false; res.hitY = false;
+      }
       // Pushing against a wall: show the push pose and try to shove blocks.
       this.pushing = (res.hitX && dx !== 0) || (res.hitY && dy !== 0);
       // The push POSE (and the poke) wants more than a blocked step: Seasons'
@@ -984,14 +992,19 @@ export class Player extends Entity {
    * no push pose, and the held blade does not poke. Asked of canOccupy, a
    * pixel at a time, so it is the engine's own idea of solid.
    */
-  facingWall(game) {
+  facingWall(game, dir = this.dir) {
+    // The cartridge's own two points for each way (calculateAdjacentWallsBitset,
+    // from his centre: 3 px left and 2 px right of it going up or down, level
+    // with it and 5 px below going sideways), which sit INSIDE our box's
+    // corners. A wall under one of them only is a corner he slides round
+    // (slideRoundCorner); under both, he is against it.
     const { x, y, w, h } = this.hb;
     const pts = {
-      up: [[x, y - 1], [x + w - 1, y - 1]],
-      down: [[x, y + h], [x + w - 1, y + h]],
-      left: [[x - 1, y], [x - 1, y + h - 1]],
-      right: [[x + w, y], [x + w, y + h - 1]],
-    }[this.dir];
+      up: [[x + 2, y - 1], [x + w - 3, y - 1]],
+      down: [[x + 2, y + h], [x + w - 3, y + h]],
+      left: [[x - 1, y], [x - 1, y + h - 2]],
+      right: [[x + w, y], [x + w, y + h - 2]],
+    }[dir];
     return pts.every(([px, py]) => !canOccupy(game,
       { hb: { x: px, y: py, w: 1, h: 1 }, z: this.z, flying: this.flying, caps: this.caps },
       this.x, this.y));

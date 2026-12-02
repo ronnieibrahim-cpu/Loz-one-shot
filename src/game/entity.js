@@ -22,7 +22,7 @@ import { F } from '../world/tileset.js';
 import {
   ENEMY_INVULN_FRAMES, ENEMY_HIT_TIERS, ENEMY_HURT_RADIUS, ENEMY_KNOCK_SPEED, KNOCK_DEFAULT,
   HITSTOP_HIT_FRAMES, ENEMY_HIT_FLASH_BEAT, ENEMY_CONTACT_Z, HOLE_FOOT_DY, BELT_FOOT_DY,
-  SHADOW_FLICKER, PUDDLE_HOLD,
+  SHADOW_FLICKER, PUDDLE_HOLD, SLIDE_REACH_V, SLIDE_REACH_UP, SLIDE_REACH_DOWN,
 } from '../data/feel.js';
 
 export const ENTITY_TYPES = new Map();
@@ -349,7 +349,56 @@ export function moveEntity(game, e, sdx, sdy, caps) {
   return { hitX, hitY };
 }
 
-/** Would the entity's hitbox at (x, y) be free of solid tiles? */
+/**
+ * THE CORNER SLIDE — Seasons' @tileEdgeAdjust (see SLIDE_REACH_V in feel.js).
+ *
+ * Link walked straight (`dx` or `dy`, not both) at `speed` subpixels a frame
+ * and was stopped. When what stopped him is terrain, or a thing the cartridge
+ * draws as a tile (`tileLike`: a chest, a sign, a block, a torch), and it
+ * covers only one edge of his box — no more of it than the cartridge's two
+ * leading probes would let through — he goes sideways instead, at the same
+ * speed, toward the open side, and never further than it takes to clear it;
+ * the next frame he walks on. A person in the way is not slid round, as in
+ * Seasons, where they are objects and not tiles. Returns true if he moved.
+ *
+ * Every position it puts him in is one `canOccupy` allows, so nothing that
+ * asks "can Link stand here" is told anything new.
+ */
+export function slideRoundCorner(game, e, dx, dy, speed) {
+  if ((dx && dy) || (!dx && !dy) || speed <= 0) return false;
+  const c = e.caps || null;
+  const x = e.x, y = e.y;
+  const sx = dx * speed, sy = dy * speed;
+  // What stops him one step ahead must be a wall or a tile, not a person.
+  if (canOccupy(game, e, toPx(e.fx + sx), toPx(e.fy + sy), c, 'tiles')) return false;
+  const sides = dx
+    ? [[-1, SLIDE_REACH_UP], [1, SLIDE_REACH_DOWN]]
+    : [[-1, SLIDE_REACH_V], [1, SLIDE_REACH_V]];
+  let best = null;
+  for (const [s, reach] of sides) {
+    for (let k = 1; k <= reach; k++) {
+      const px = dx ? x : x + s * k, py = dx ? y + s * k : y;
+      if (!canOccupy(game, e, px, py, c)) break;        // the way sideways is shut
+      const ax = dx ? toPx(e.fx + sx) : px, ay = dx ? py : toPx(e.fy + sy);
+      if (canOccupy(game, e, ax, ay, c)) {
+        if (!best || k < best.k) best = { s, k };
+        break;
+      }
+    }
+  }
+  if (!best) return false;
+  const move = Math.min(speed, best.k * FP_ONE);
+  if (dx) e.fy += best.s * move; else e.fx += best.s * move;
+  return true;
+}
+
+/**
+ * Would the entity's hitbox at (x, y) be free of solid tiles?
+ *
+ * `terrainOnly`: false asks about everything solid; true about the room's
+ * tiles alone; 'tiles' about the tiles and the solid things the cartridge
+ * draws AS tiles (`tileLike`), which is what the corner slide goes round.
+ */
 export function canOccupy(game, e, x, y, caps, terrainOnly = false) {
   const room = game.room;
   if (!room) return false;
@@ -397,12 +446,13 @@ export function canOccupy(game, e, x, y, caps, terrainOnly = false) {
           && room.quadRootCover(Math.floor(px / TILE), Math.floor(py / TILE), game.tide)) return false;
     }
   }
-  if (!airborne && !terrainOnly) {
+  if (!airborne && terrainOnly !== true) {
     for (const o of game.entities) {
       // A solid thing in the air — held overhead, on a line, mid-throw — is
       // not in anyone's way (S189: an ice chunk walled Link in from his own
       // hands).
       if (o === e || !o.solid || o.dead || o.carried || o.attached || o.flight) continue;
+      if (terrainOnly === 'tiles' && !o.tileLike) continue;
       const ob = o.rect();
       if (o.yieldsWhenInside) {
         const er = { x: e.x + e.hb.x, y: e.y + e.hb.y, w: e.hb.w, h: e.hb.h };

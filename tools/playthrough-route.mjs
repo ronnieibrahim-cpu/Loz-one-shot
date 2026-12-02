@@ -3858,6 +3858,11 @@ export const ROUTE = [
   ['wait', 96],
   ['boss', 12000, 'brinehulk', { openRetreat: true, diagRetreat: true, reachSwing: true, pitFence: 12 }],
   ['wait', 240],
+  // THE SEA BACK UP, if the fight took it down (S256). `dBoss` reaches for the
+  // conch when a boss locks, and once Link slid round corners as Seasons
+  // slides him the run left this fight at MID; everything below is cast at
+  // HIGH. A no-op when the fight ends at HIGH.
+  ['tide', 2, 140, 900],
 
   // K6's far plate (S190): at HIGH the far shaft (27,3) is flooded, and the
   // line brings up the chunk left on the Weighhouse's 12,3; thrown from 23,3

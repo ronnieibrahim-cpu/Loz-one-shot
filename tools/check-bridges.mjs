@@ -264,8 +264,13 @@ if (BUILT.length) {
     const span = (a, b) => (Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])) * 16 + 8;
     plan.push(['wait', N * (k.planks.length + 2)], ['goto', near[0], near[1], 1500],
       ['hold', [way(near, far)], span(near, far)]);
-    if (far[1] !== k.target[1]) plan.push(['hold', [far[1] < k.target[1] ? 'down' : 'up'], Math.abs(far[1] - k.target[1]) * 16 + 10]);
-    if (far[0] !== k.target[0]) plan.push(['hold', [far[0] < k.target[0] ? 'right' : 'left'], Math.abs(far[0] - k.target[0]) * 16 + 40]);
+    // Off the bridge, onto the target tile itself (S256). The timed holds
+    // this used to end on overshot into the hole south of the well and left
+    // Link six pixels off the chest's middle, where he opened it only because
+    // he could not slide round its corner; once he slid round corners as
+    // Seasons slides him, he walked past it. The far side is floor at LOW, so
+    // the walker needs no planks for this leg.
+    plan.push(['goto', k.target[0], k.target[1], 900]);
     plan.push(['wait', 10], ['hold', [face], 20], ['tap', 'a', 40], ['dialogue', 300]);
     const setup = { seed: 20261026, items: { sword: 1, conch: 1 }, equipA: 'sword', equipB: 'conch', maxHearts: 24, hearts: 24, tide: 0,
       enter: [c.mapId, f, rx, ry, k.from[0] * 16, k.from[1] * 16, 'up'] };

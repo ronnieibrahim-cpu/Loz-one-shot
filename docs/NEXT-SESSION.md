@@ -1,3 +1,93 @@
+## S256 — the human's whole-project review: the corner slide, loading where a death would, where-next, faces, the Parrots' Roost, key soft-locks
+
+Branch claude/laughing-shannon-nlmwtd, off main at 0496e8f. The human asked
+for a high-level adversarial review (bugs, engine and item fidelity, dungeon
+and puzzle quality, art, NPCs with purpose, side quests, completability) and
+went to bed: "continue until done and push changes to live". Art-direction
+calls were made here and are listed for them to overrule (choices page below).
+
+### Baseline
+All 69 checkers and check-playthrough (49/49, THE END) green before anything
+was touched. A monkey test (scratch: every one of 435 rooms, every item,
+1500 frames of random buttons incl. menus) found no crash, no NaN, no Link
+inside terrain, no stuck mode — the engine is robust.
+
+### Built
+- THE CORNER SLIDE (engine fidelity). Seasons' specialObjectUpdatePosition
+  runs @tileEdgeAdjust (link.s; slideAngleTable code/bank0.s): walking
+  straight, if only ONE of Link's two leading probes (from his centre: x-3 and
+  x+2 going up/down; y+0 and y+5 going sideways — calculateAdjacentWallsBitset
+  @overworldOffsets) is in a wall, his angle turns sideways at the same speed
+  until it clears. Ours stopped him dead anywhere within 11 px of an
+  obstacle's middle and only forgave a 1 px miss. Now `slideRoundCorner`
+  (entity.js), called from Player.updateMovement on a blocked straight walk:
+  slides toward the open side, at walking speed, by at most SLIDE_REACH_V (7)
+  / SLIDE_REACH_UP (6) / SLIDE_REACH_DOWN (5) px of box (feel.js, derived),
+  only round terrain and `tileLike` entities (chest, sign, block family,
+  torches, eye statue, valve, buoy, sunken bell), never a person. Measured:
+  stuck only within +-5 px of a lone stool's middle, exactly the cartridge's
+  zone. `facingWall` (push pose, poke, block push) now asks Seasons' two
+  probe points (box x+2 and x+w-3; y+0 and y+h-2) — checkLinkPushingAgainstWall
+  — so a push and a slide never overlap. Knockback does NOT slide (the
+  cartridge's does; left out to keep the fights the robot is tuned on).
+  Fallout fixed: check-bridges walked off the bridge with timed holds that
+  only worked 6 px off the chest's middle (now a goto onto the target);
+  check-sword's "one front corner" tests were written against the box
+  corners (now Seasons' points: shift 8 slides round, shift 5 pushes, shift 7
+  slides round a block); check-lean stood Link 1 px onto the lighthouse
+  lamp's edge (now square to the thing leaned on); the colossus route puts
+  the sea back to HIGH after the fight (`['tide', 2, ...]`, a no-op when the
+  fight ends at HIGH); replay d1-descent re-recorded (808 frames shorter). The
+  playthrough is ~5,200 frames shorter (312,341).
+- LOADING STARTS AT THE RESPAWN POINT (fidelity + safety). Seasons'
+  initializeGame (bank1.s) places Link at wDeathRespawnBuffer, never where he
+  saved. Ours loaded onto the saved pixel, so a save made in a trap was a dead
+  file. Game.loadGame now enters `progress.respawn` (and its sea), the place a
+  death would put him: a dungeon's mouth, a house's door, a screen's entry.
+  check-respawn proves it (69).
+- WHERE NEXT. The Maku Tree, on any visit with nothing to hand over, says who
+  holds the next dungeon's key and, once Link has it, where its door is; at
+  five Essences without the Rod, the rope (`hints`/`rope` on her placement,
+  MakuTree.hintFor). makuWait/makuAfter are gone (unreachable). check-dialogue
+  proves 13 states through the real MakuTree.interact.
+- EVERY FACE ITS OWN. Fisherman (Coral Key) `walk: 'hunter'`; lighthouse
+  keeper `walk: 'mayor'`; Wick INTERAC_FLOODED_HOUSE_GIRL (`npc_woodkid_0/1`,
+  STANDER_SWAY_HOLD 16, derived); Sennit INTERAC_FICKLE_GIRL (`npc_seakid_0`).
+  rip-npcs.py STANDERS + `_interaction_data` (reads subid tables). Only the two
+  Salters share a face (their clan hood, S63's call).
+- THE PARROTS' ROOST (a new NPC type with a purpose). Palisade Row's shut
+  house (`k` -> `h`, door 4,4) opens onto `houseRoost`: four of Seasons' hint
+  birds (INTERAC_BIRD $2a, spr_goron_parrot, subids 0-3) on stools along the
+  walls, as Seasons stands them (group 1 room $84). GREEN: every Piece of
+  Heart outside the six dungeons (16); BLUE: the errands (7); RED: the
+  Coastwise Chain's next trader, read off the placed deals; ORANGE: nine play
+  tips. Each goes round what is left on every visit and says its last line
+  when nothing is. `heartPieceKeys`/`heartPieceTaken` (objects.js) read the
+  keys the engine writes on taking. NEW CHECKER tools/check-parrots.mjs (31).
+- NO KEY SOFT-LOCK. NEW CHECKER tools/check-keys.mjs: every other tool floods
+  with the whole key supply in hand; this searches every order of spending
+  small keys (`openOnly` in lib/dungeon-flood.mjs) and fails on a state with
+  no key to spare, locked doors shut and the boss unreached. All nine
+  dungeons clean (up to 28 choice states); planted test: one key removed from
+  D5 gives exactly one dead end.
+- Guide: the Root Cellar (was "the Hollow Den"), the Maku Tree's new role.
+
+### Found, not changed (for the human)
+- DUNGEON ROOMS ARE SPARSE next to Seasons'. The source dungeons dress rooms
+  with big worn-floor streaks, block clusters, inner wall pieces and statues;
+  ours are mostly plain rectangles with a few objects (docs/briefs/s256/).
+  Re-dressing ~250 rooms is a look change: OFFERED, not done.
+- LINK'S HEAD: Seasons' top probe is centre-3 (sprite row 5); our box top is
+  row 8, so he gets 3 px further into a north wall. One box cannot match the
+  cartridge's 6-px-tall sideways profile and 10-px-tall vertical one at once;
+  left alone.
+- Knockback slides round corners in Seasons; ours does not (kept for the
+  fights the robot is tuned on).
+- A way-back flood (scratch) from every dungeon room to its mouth found no
+  one-way trap; its one hit (D2 1,2,1) is the flood forgetting the Sounding
+  Fork's valve, which the run walks back past.
+- Only three overworld screens hold nothing at all, all town yards.
+
 ## S255 — the shield (a play note), readability, Letters in Bottles
 
 Same branch (claude/oracle-tides-continue-odpb1p), after S254's merge. The

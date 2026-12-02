@@ -19,6 +19,8 @@ and standard sprite palette 0 (the tables are read from
 | `spr_springflower_makuleaf_farorebook.png` | `gfx_compressible/seasons/` | Farore's book on her desk (INTERAC $1c, object gfx $51, S168) |
 | `spr_boy.png`, `spr_ruul_wiseman.png`, `spr_oldshopkeeper_gardener_villager.png` | `gfx_compressible/seasons/` | the walking townsfolk in the credits' scenes (S214): the boy ($3e, base $10, palette 1) and the lad ($bc, base $00), the wise old man ($38, base $10) and the mayor ($24, base $00, palette 1), the treasure hunter ($39, palette 2) |
 | `spr_zelda_1.png` | `gfx_compressible/common/` | the walking townsfolk: Holly ($70, base $00) |
+| `spr_talon_sunkencitygirl.png`, `spr_mrsruul_villagers.png` | `gfx_compressible/seasons/` | the townsfolk who stand (S256): Sennit as INTERAC_FICKLE_GIRL ($2e, gfx $45, base $1c, palette 2) and Wick as INTERAC_FLOODED_HOUSE_GIRL ($8a, gfx $37, base $16, palette 1), each in its own default animation (`rip-npcs.py` STANDERS) |
+| `spr_goron_parrot.png` | `gfx_compressible/seasons/` | the four parrots of the Parrots' Roost (S256): INTERAC_BIRD ($2a, gfx $46, base $14), subids 0-3, one palette each, in their own two-frame idle (`rip-npcs.py` STANDERS) |
 
 The walkers all use the four-way walk Seasons' townsfolk share,
 `interaction3eOamDataPointers` (two frames each up, right, down, left, each held

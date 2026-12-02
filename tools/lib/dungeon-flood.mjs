@@ -47,6 +47,14 @@ function sillsOf(def) {
  * and `opts.gates: false` as if no sluice gate ever opened
  * (tools/check-sluices.mjs).
  *
+ * `opts.openOnly: Set<'rk:x,y'>` (S256, tools/check-keys.mjs) floods with
+ * exactly those locked doors open and no other — no key is counted or spent —
+ * and the boss door open only once a room holding the Boss Key has been
+ * stood in. It returns `frontier`, the locked doors the flood stood beside
+ * and did not open, and `roomsStood`: what a player who chose to spend his
+ * keys on exactly those doors can reach, and which doors he could spend the
+ * next one on.
+ *
  * A SEALED FLOOR (S184, the Cliffside Cistern's 2F) is flooded per sea. In
  * a `noTide` room the conch is refused, so the player is held at whatever
  * sea he walked in with: a cell there is a cell AT a sea, reached from the
@@ -405,6 +413,17 @@ export function floodDungeon(mapId, opts = {}) {
     for (const b of def.buried || []) if (String(b[2] || '').toLowerCase() === 'bosskey') bossKey = true;
   }
 
+  // The rooms a Boss Key can be had in, for `opts.openOnly` (S256).
+  const bossKeyRooms = [];
+  for (const [rk0, def] of Object.entries(m.roomDefs)) {
+    const has = (def.entities || []).some(e => String(((e[3] || {}).pickup || (e[3] || {}).item || (e[3] || {}).kind) || '').toLowerCase() === 'bosskey')
+      || (def.puzzle?.reward?.spawn || []).some(sp => String((sp[3] || {}).kind || '').toLowerCase() === 'bosskey')
+      || sillsOf(def).some(B => String(B.gives || '').toLowerCase() === 'bosskey')
+      || (def.buried || []).some(b => String(b[2] || '').toLowerCase() === 'bosskey');
+    if (has) bossKeyRooms.push(rk0);
+  }
+  const openOnly = opts.openOnly || null;
+
   const start = m.dungeon.startRoom;
   const startKey = start.includes(',') && start.split(',').length === 3 ? start : '0,' + start;
   const seedRoom = m.roomDefs[startKey] ? startKey : Object.keys(m.roomDefs)[0];
@@ -516,7 +535,7 @@ export function floodDungeon(mapId, opts = {}) {
             if (lx >= 0 && ly >= 0 && lx < W && ly < H && pass(rk, lx, ly)) push(rk, lx, ly, t);
           }
           else if (isLock(room, nx, ny)) lockedSeen.add(rk + ':' + nx + ',' + ny + '|' + (t == null ? '' : t));
-          else if (isBossDoor(room, nx, ny) && bossKey) lockedSeen.add(rk + ':' + nx + ',' + ny + '|' + (t == null ? '' : t) + '|boss');
+          else if (isBossDoor(room, nx, ny) && (bossKey || openOnly)) lockedSeen.add(rk + ':' + nx + ',' + ny + '|' + (t == null ? '' : t) + '|boss');
           continue;
         }
         const out = stepOut(rk, nx, ny);
@@ -560,7 +579,13 @@ export function floodDungeon(mapId, opts = {}) {
       const t0 = ts === '' ? null : Number(ts);
       const was = t0 == null || !sealed(rk) ? seen.has(k) : seenSea.has(k + '@' + t0);
       if (was) { lockedSeen.delete(l); continue; }
-      if (!isBoss && !opened.has(k)) {
+      if (openOnly) {
+        // Exactly the doors the caller chose; the boss door once its key's
+        // room has been stood in.
+        const pr0 = partnerOf(rk, x, y);
+        const chosen = openOnly.has(k) || (pr0 && openOnly.has(`${pr0[0]}:${pr0[1]},${pr0[2]}`));
+        if (isBoss ? !bossKeyRooms.some(r0 => roomsStood.has(r0)) : !chosen) continue;
+      } else if (!isBoss && !opened.has(k)) {
         if (keys <= 0) continue;
         keys--;
         opened.add(k);
@@ -603,9 +628,28 @@ export function floodDungeon(mapId, opts = {}) {
       || isLock(room, x, y) || isBossDoor(room, x, y);
   };
 
+  // The locked doors stood beside and left shut (openOnly), one per door:
+  // a door is one door seen from two rooms (`partnerOf`).
+  const frontier = [];
+  if (openOnly) {
+    const have = new Set();
+    for (const l of lockedSeen) {
+      const [k, , boss] = l.split('|');
+      if (boss === 'boss') continue;
+      const [rk, xy] = k.split(':');
+      const [x, y] = xy.split(',').map(Number);
+      const pr = partnerOf(rk, x, y);
+      const pk = pr ? `${pr[0]}:${pr[1]},${pr[2]}` : null;
+      if (have.has(k) || (pk && have.has(pk)) || seen.has(k)) continue;
+      have.add(k);
+      frontier.push(k);
+    }
+  }
+
   return {
     seen, seenSea, dims, ROOMS, stepOut, warpsOut, floorAt, gateFlags,
     reachedRooms, missed, bossRoom: m.dungeon.bossRoom,
     bossReached: reachedRooms.has(m.dungeon.bossRoom), total: all.length,
+    frontier, roomsStood, partnerOf,
   };
 }
