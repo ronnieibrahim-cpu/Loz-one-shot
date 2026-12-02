@@ -515,6 +515,7 @@ export class Chest extends Entity {
     // Seasons' own chest, in its own colours (tools/rip-objects.py).
     this.pal = null;
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.big = !!o.big;
@@ -937,6 +938,7 @@ export class Buoy extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 2, y: 4, w: 12, h: 11 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     // Moored in open water nobody walks: check-placement asks no ground of it.
@@ -1245,6 +1247,7 @@ export class Sign extends Entity {
     this.sprite = 'o_sign';
     this.pal = null;
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.text = o.text || '...';
@@ -1810,6 +1813,7 @@ export class PushBlock extends Entity {
     this.sprite = o.sprite || null;
     this.pal = o.pal || null;
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.once = o.once !== false;      // most blocks only move once
@@ -2264,6 +2268,7 @@ export class Torch extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 4, y: 6, w: 8, h: 9 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = null;
@@ -2338,6 +2343,7 @@ export class GaugeTorch extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 4, y: 6, w: 8, h: 9 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = null;
@@ -2378,6 +2384,7 @@ export class EyeStatue extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 0, y: 0, w: 16, h: 16 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = null;
@@ -2826,6 +2833,7 @@ export class TideValve extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 1, y: 2, w: 14, h: 13 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = 'rust';
@@ -3003,6 +3011,7 @@ export class SunkenBell extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 2, y: 3, w: 12, h: 12 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = 'rust';

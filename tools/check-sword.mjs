@@ -376,23 +376,27 @@ section('the poke');
   check('once he stops pushing, the blade is held out again', r.heldAfter, JSON.stringify(r));
   check('leaning on a wall never charges a spin: each poke starts the charge over', !r.charged, JSON.stringify(r));
 
-  // Seasons pokes (and draws the push pose) only with BOTH front corners
-  // against the wall (checkLinkPushingAgainstWall). Half a step to the side,
-  // one corner over the end of a single wall tile, he is blocked and does
-  // not poke. Then the same wall squarely: he does, in the push pose's rule.
+  // Seasons pokes (and draws the push pose) only with BOTH of its front
+  // points against the wall (checkLinkPushingAgainstWall: the two leading
+  // probes of calculateAdjacentWallsBitset, 3 px left and 2 px right of his
+  // middle going up). Half a step to the side, one point over the end of a
+  // single wall tile, he is not against it at all: he slides round its corner
+  // (@tileEdgeAdjust, S256) and walks on past it, never blocked, never
+  // poking. Then the same wall squarely: he pokes, in the push pose's rule.
+  // The rows above are cleared so the walk past meets nothing else.
   for (const [shift, want] of [[8, false], [0, true]]) {
     await park({ map: 'overworld', rx: 4, ry: 7, tx: 4, ty: 4, tide: 1, dir: 'up', items: { sword: 1 } });
     r = await holdInto(`
       const { g, p } = ctx; p.x += ${shift}; p.lastSafe.x = p.x;
       const ty = Math.floor(p.cy / 16);
-      for (let x = -2; x <= 2; x++) g.room.setTile(4 + x, ty - 1, x === 0 ? 'cliff' : 'grass');
-      let blocked = 0, against = 0;
+      for (let x = -2; x <= 2; x++) for (let y = 1; y <= 3; y++) g.room.setTile(4 + x, ty - y, x === 0 && y === 1 ? 'cliff' : 'grass');
+      let blocked = 0, against = 0; const x0 = p.x, y0 = p.y;
       const step = window.__harness.step;
       window.__harness.step = (n) => { const f = step(n); if (p.pushing) blocked++; if (p.againstWall || p.facingWall(g)) against++; return f; };
-      return { after: () => { window.__harness.step = step; return { blocked, against }; } };`, ['a', 'up'], 120);
-    check(shift ? 'one front corner on the end of a wall: blocked, but no poke and not against it'
-      : 'both front corners on that same wall: he pokes',
-    shift ? (r.pokes === 0 && r.blocked > 0 && r.against === 0) : r.pokes > 0, JSON.stringify(r));
+      return { after: () => { window.__harness.step = step; return { blocked, against, slid: p.x - x0, rose: y0 - p.y }; } };`, ['a', 'up'], 40);
+    check(shift ? 'one front point on the end of a wall: he slides round it, never blocked, never poking, never against it'
+      : 'both front points on that same wall: he pokes',
+    shift ? (r.pokes === 0 && r.blocked === 0 && r.against === 0 && r.slid > 0 && r.rose > 16) : r.pokes > 0, JSON.stringify(r));
   }
 
   await park({ map: 'overworld', rx: 4, ry: 7, tx: 4, ty: 4, tide: 1, dir: 'up', items: { sword: 1 } });
@@ -576,8 +580,13 @@ section('a block shoves only squarely');
   const { PUSH_DELAY_FRAMES } = await import('../src/data/feel.js');
   for (const [name, shift, plan, want] of [
     ['squarely against a block, it moves', 0, [[40, ['up']]], true],
-    // 5 px over: his middle is still on the block, his right corner is not.
-    ['one front corner on a block, his middle on it, it does not', 5, [[80, ['up']]], false],
+    // 5 px over: his box's right corner is off the block, but both of
+    // Seasons' front points (3 px left and 2 px right of his middle) are
+    // still on it, so it is a push (checkLinkPushingAgainstWall).
+    ['5 px over, both front points still on a block, it moves', 5, [[40, ['up']]], true],
+    // 7 px over: his middle is on its last column, one front point is off:
+    // he slides round its corner instead (S256) and it does not move.
+    ['one front point on a block, his middle on its edge, it does not', 7, [[80, ['up']]], false],
     ['pushed, let go, pushed again short of the count each time, it does not', 0,
       [[PUSH_DELAY_FRAMES - 6, ['up']], [4, []], [PUSH_DELAY_FRAMES - 6, ['up']]], false],
   ]) {
