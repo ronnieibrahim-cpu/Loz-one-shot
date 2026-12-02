@@ -1607,6 +1607,33 @@ const WALK_SPEED = 256;
  *  until S147, on the strength of nobody having looked. */
 const DIAGONAL_FACTOR = Math.SQRT1_2;
 
+// THE CORNER SLIDE. Seasons does not stop Link dead when he walks square into
+// the edge of a wall: specialObjectUpdatePositionGivenVelocity runs
+// @tileEdgeAdjust (object_code/common/specialObjects/link.s, slideAngleTable
+// in code/bank0.s), which turns a straight walk into a sideways one, at the
+// same speed, whenever only ONE of his two leading probe points is in a wall,
+// and keeps doing so until both are clear. His probes, from his centre
+// (calculateAdjacentWallsBitset's @overworldOffsets): walking up or down they
+// are 3 px left and 2 px right of it; walking left or right, level with it and
+// 5 px below. Against our box (TOP_HB, x 3..12 and y 8..14 of the sprite, the
+// centre being 8,8) that is how many pixels of box an obstacle may cover on
+// one side and still be slid round rather than walked into. Terrain and the
+// things the cartridge draws as tiles (chests, signs, blocks, torches) are
+// slid round; a person is not (they are objects there, and S147's Sennit note).
+/** px — walking up or down, the most of Link's box (from either side) a wall
+ *  may cover and still be slid round. derived: probes at centre-3 and
+ *  centre+2 against the box's 10 px; a wall over the outer 1..2 px he walks
+ *  past untouched in the cartridge, 3..7 he slides, 8 or more stops him. */
+const SLIDE_REACH_V = 7;
+/** px — walking left or right, the most of the box a wall below him may cover
+ *  and still be slid round (he slides UP). derived: the lower probe row is
+ *  centre+5, the box's last row centre+6. */
+const SLIDE_REACH_UP = 6;
+/** px — walking left or right, the most of the box a wall above him may cover
+ *  and still be slid round (he slides DOWN). derived: the upper probe row is
+ *  the box's top row, centre+0, and the lower one centre+5. */
+const SLIDE_REACH_DOWN = 5;
+
 /**
  * tiles — how far to either side of a doorway the doorway pull reaches.
  *
@@ -3165,6 +3192,12 @@ const BOSS_MUSIC_RESUME_FRAMES = 220;
  *  oracles-disasm), holds each oam frame $10 frames. */
 const FARORE_SWAY_HOLD = 16;
 
+/** f — how long a standing townsperson cut from Seasons (rip-npcs.py
+ *  STANDERS, S256) holds each frame of a two-frame idle. derived:
+ *  INTERAC_FLOODED_HOUSE_GIRL's default animation 4 is the same
+ *  interactionAnimation51d97 as Farore's sway, $10 frames a frame. */
+const STANDER_SWAY_HOLD = 16;
+
 /** f — how often a wandering NPC picks a new direction. guessed. */
 const NPC_WANDER_PERIOD = 90;
 
@@ -4560,6 +4593,9 @@ const GLOOMTIDE_RECOIL_FRAMES = 40;
 const GLOOMTIDE_RECOIL_SPEED = 0.55;
 __exports["WALK_SPEED"] = WALK_SPEED;
 __exports["DIAGONAL_FACTOR"] = DIAGONAL_FACTOR;
+__exports["SLIDE_REACH_V"] = SLIDE_REACH_V;
+__exports["SLIDE_REACH_UP"] = SLIDE_REACH_UP;
+__exports["SLIDE_REACH_DOWN"] = SLIDE_REACH_DOWN;
 __exports["DOORWAY_PULL_REACH_TILES"] = DOORWAY_PULL_REACH_TILES;
 __exports["DOORWAY_PULL_SPEED"] = DOORWAY_PULL_SPEED;
 __exports["SWIM_SPEED"] = SWIM_SPEED;
@@ -4792,6 +4828,7 @@ __exports["BOSS_DEATH_FRAMES"] = BOSS_DEATH_FRAMES;
 __exports["BOSS_EXPLOSION_HOLDS"] = BOSS_EXPLOSION_HOLDS;
 __exports["BOSS_MUSIC_RESUME_FRAMES"] = BOSS_MUSIC_RESUME_FRAMES;
 __exports["FARORE_SWAY_HOLD"] = FARORE_SWAY_HOLD;
+__exports["STANDER_SWAY_HOLD"] = STANDER_SWAY_HOLD;
 __exports["NPC_WANDER_PERIOD"] = NPC_WANDER_PERIOD;
 __exports["NPC_WANDER_SPEED"] = NPC_WANDER_SPEED;
 __exports["ENEMY_SHOT_SPEED"] = ENEMY_SHOT_SPEED;
@@ -7741,7 +7778,7 @@ const { TILE } = __require("core/screen.js");
 const { sprites } = __require("gfx/art.js");
 const { FP_ONE, sp, toPx } = __require("core/fixed.js");
 const { F } = __require("world/tileset.js");
-const { ENEMY_INVULN_FRAMES, ENEMY_HIT_TIERS, ENEMY_HURT_RADIUS, ENEMY_KNOCK_SPEED, KNOCK_DEFAULT, HITSTOP_HIT_FRAMES, ENEMY_HIT_FLASH_BEAT, ENEMY_CONTACT_Z, HOLE_FOOT_DY, BELT_FOOT_DY, SHADOW_FLICKER, PUDDLE_HOLD } = __require("data/feel.js");
+const { ENEMY_INVULN_FRAMES, ENEMY_HIT_TIERS, ENEMY_HURT_RADIUS, ENEMY_KNOCK_SPEED, KNOCK_DEFAULT, HITSTOP_HIT_FRAMES, ENEMY_HIT_FLASH_BEAT, ENEMY_CONTACT_Z, HOLE_FOOT_DY, BELT_FOOT_DY, SHADOW_FLICKER, PUDDLE_HOLD, SLIDE_REACH_V, SLIDE_REACH_UP, SLIDE_REACH_DOWN } = __require("data/feel.js");
 
 const ENTITY_TYPES = new Map();
 
@@ -8067,7 +8104,56 @@ function moveEntity(game, e, sdx, sdy, caps) {
   return { hitX, hitY };
 }
 
-/** Would the entity's hitbox at (x, y) be free of solid tiles? */
+/**
+ * THE CORNER SLIDE — Seasons' @tileEdgeAdjust (see SLIDE_REACH_V in feel.js).
+ *
+ * Link walked straight (`dx` or `dy`, not both) at `speed` subpixels a frame
+ * and was stopped. When what stopped him is terrain, or a thing the cartridge
+ * draws as a tile (`tileLike`: a chest, a sign, a block, a torch), and it
+ * covers only one edge of his box — no more of it than the cartridge's two
+ * leading probes would let through — he goes sideways instead, at the same
+ * speed, toward the open side, and never further than it takes to clear it;
+ * the next frame he walks on. A person in the way is not slid round, as in
+ * Seasons, where they are objects and not tiles. Returns true if he moved.
+ *
+ * Every position it puts him in is one `canOccupy` allows, so nothing that
+ * asks "can Link stand here" is told anything new.
+ */
+function slideRoundCorner(game, e, dx, dy, speed) {
+  if ((dx && dy) || (!dx && !dy) || speed <= 0) return false;
+  const c = e.caps || null;
+  const x = e.x, y = e.y;
+  const sx = dx * speed, sy = dy * speed;
+  // What stops him one step ahead must be a wall or a tile, not a person.
+  if (canOccupy(game, e, toPx(e.fx + sx), toPx(e.fy + sy), c, 'tiles')) return false;
+  const sides = dx
+    ? [[-1, SLIDE_REACH_UP], [1, SLIDE_REACH_DOWN]]
+    : [[-1, SLIDE_REACH_V], [1, SLIDE_REACH_V]];
+  let best = null;
+  for (const [s, reach] of sides) {
+    for (let k = 1; k <= reach; k++) {
+      const px = dx ? x : x + s * k, py = dx ? y + s * k : y;
+      if (!canOccupy(game, e, px, py, c)) break;        // the way sideways is shut
+      const ax = dx ? toPx(e.fx + sx) : px, ay = dx ? py : toPx(e.fy + sy);
+      if (canOccupy(game, e, ax, ay, c)) {
+        if (!best || k < best.k) best = { s, k };
+        break;
+      }
+    }
+  }
+  if (!best) return false;
+  const move = Math.min(speed, best.k * FP_ONE);
+  if (dx) e.fy += best.s * move; else e.fx += best.s * move;
+  return true;
+}
+
+/**
+ * Would the entity's hitbox at (x, y) be free of solid tiles?
+ *
+ * `terrainOnly`: false asks about everything solid; true about the room's
+ * tiles alone; 'tiles' about the tiles and the solid things the cartridge
+ * draws AS tiles (`tileLike`), which is what the corner slide goes round.
+ */
 function canOccupy(game, e, x, y, caps, terrainOnly = false) {
   const room = game.room;
   if (!room) return false;
@@ -8115,12 +8201,13 @@ function canOccupy(game, e, x, y, caps, terrainOnly = false) {
           && room.quadRootCover(Math.floor(px / TILE), Math.floor(py / TILE), game.tide)) return false;
     }
   }
-  if (!airborne && !terrainOnly) {
+  if (!airborne && terrainOnly !== true) {
     for (const o of game.entities) {
       // A solid thing in the air — held overhead, on a line, mid-throw — is
       // not in anyone's way (S189: an ice chunk walled Link in from his own
       // hands).
       if (o === e || !o.solid || o.dead || o.carried || o.attached || o.flight) continue;
+      if (terrainOnly === 'tiles' && !o.tileLike) continue;
       const ob = o.rect();
       if (o.yieldsWhenInside) {
         const er = { x: e.x + e.hb.x, y: e.y + e.hb.y, w: e.hb.w, h: e.hb.h };
@@ -8291,6 +8378,7 @@ __exports["hitInvulnFrames"] = hitInvulnFrames;
 __exports["knockVector"] = knockVector;
 __exports["Entity"] = Entity;
 __exports["moveEntity"] = moveEntity;
+__exports["slideRoundCorner"] = slideRoundCorner;
 __exports["canOccupy"] = canOccupy;
 __exports["overHole"] = overHole;
 __exports["dropIntoHole"] = dropIntoHole;
@@ -15665,7 +15753,7 @@ __define("data/overworld.js", function (__exports, __require) {
 // gated nothing, because the Cliffs back door reaches the same screens.
 
 const { registerMap } = __require("world/maps.js");
-const { FARORE_SWAY_HOLD } = __require("data/feel.js");
+const { FARORE_SWAY_HOLD, STANDER_SWAY_HOLD } = __require("data/feel.js");
 const { SAND_DOLLAR_FLAGS, LETTER_DONE_FLAGS } = __require("data/errands.js");
 
 const OVERWORLD_W = 17;
@@ -17095,7 +17183,10 @@ const rooms = {
       // Coastwise Chain, link 8.
       ['wisp', 4, 3],
       ['trader', 2, 2, {
-        sprite: 'npc_hood_blue', waiting: 'woodChild', after: 'wickAfter',
+        // Wick (S256): Seasons' dark-haired girl in blue, swaying, front only.
+        sprite: 'npc_woodkid_0', frames: { down: ['npc_woodkid_0', 'npc_woodkid_1'] },
+        rate: STANDER_SWAY_HOLD, faceOnTalk: false,
+        waiting: 'woodChild', after: 'wickAfter',
         deals: [{ stage: 8, wants: 'pearl', gives: 'cup', text: 'wickTrade' }],
       }],
     ],
@@ -17968,7 +18059,7 @@ const rooms = {
     ],
     entities: [
       ['sign', 5, 1, { text: 'SANDPIPER ROW\nTwo houses, one boat, no harbour.' }],
-      ['npc', 5, 5, { walk: 'boy', wander: true, dialogue: 'fisher1', after: 'fisher1After', needEssences: 2,
+      ['npc', 5, 5, { walk: 'hunter', wander: true, dialogue: 'fisher1', after: 'fisher1After', needEssences: 2,
         // The Coral Key, once the first Essence is in (S154).
         beat: { scene: 'coralKey', need: 1, flag: 'keyD2' } }],
     ],
@@ -18798,17 +18889,21 @@ const rooms = {
   },
   '0,7,7': {
     name: "Palisade Row",
-    // A house nobody opens, inside a log palisade.
+    // The house inside the log palisade that nobody used to open: the
+    // Parrots' Roost since S256 (houseRoost), Seasons' hint birds' house.
     legend: 'horon', music: 'tidewatch',
     map: [
       'TTTTTTTTTT',
       'TTTTTTTTTT',
-      'gylkkklyTT',
-      'gylkkklyTT',
-      'gylkkklygg',
+      'gylhhhlyTT',
+      'gylhhhlyTT',
+      'gylhhhlygg',
       '..........',
       'ggTTvg.ggg',
       'ggTTvg.ggg',
+    ],
+    warps: [
+      { x: 4, y: 4, to: { map: 'houseRoost', floor: 0, rx: 0, ry: 0, px: 72, py: 96 } },
     ],
     entities: [
       // Wenna. Until the player holds a blade, she says where one is (S158).
@@ -19386,7 +19481,9 @@ const rooms = {
     ],
     entities: [
       ['trader', 7, 3, {
-        sprite: 'npc_hood_blue', waiting: 'sandpiperKid', after: 'sennitAfter',
+        // Sennit (S256): Seasons' girl in red with her hair in bunches.
+        sprite: 'npc_seakid_0', faceOnTalk: false,
+        waiting: 'sandpiperKid', after: 'sennitAfter',
         deals: [{ stage: 6, wants: 'lead', gives: 'whelk', text: 'sennitTrade' }],
       }],
     ],
@@ -19518,7 +19615,18 @@ function installHouses() {
           // from the clearing, and draws her face up on the bark.
           ['makuTree', 4, 3, {
             sprite: null, face: 'maku_face', faceAt: [48, 0],
-            waiting: 'makuWait', after: 'makuAfter',
+            // WHERE NEXT (S256), in place of a standing line: with n Essences
+            // she says hints[n].say until hints[n].flag is set, then
+            // hints[n].then — who holds the next dungeon's key, then where its
+            // door is. At five and no Rod, `rope`. MakuTree.hintFor.
+            hints: [
+              { flag: 'gotConch', say: 'makuHint1', then: 'makuHint1b' },
+              { flag: 'keyD2', say: 'makuHint2', then: 'makuHint2b' },
+              { flag: 'keyD3', say: 'makuHint3', then: 'makuHint3b' },
+              { flag: 'keyD4', say: 'makuHint4', then: 'makuHint4b' },
+              { flag: 'keyD5', say: 'makuHint5', then: 'makuHint5b' },
+            ],
+            rope: 'makuHintRope',
             deals: [{
               stage: 12, wants: 'bellrope', item: 'rod', level: 1,
               text: 'makuTree', flag: 'gotRod',
@@ -19627,6 +19735,59 @@ function installHouses() {
     'CSSS[]SSSD',
   ]);
 
+  // THE PARROTS' ROOST (S256). Seasons keeps its hint birds in a Horon house,
+  // standing along both walls (INTERAC_BIRD, group 1 room $84); ours perch on
+  // stools along the walls of the Palisade Row house. One colour to one kind
+  // of secret, each told round on every visit (objects.js Parrot); what each
+  // says is proved by tools/check-parrots.mjs.
+  home('houseRoost', "The Parrots' Roost", 'house', [
+    ['parrot', 1, 2, { colour: 'green', perched: true, done: 'parrotHeartsDone',
+      hearts: [
+        { at: 'cave1/0,0,0', say: 'parrotHeartBluff' },
+        { at: 'cave2/0,0,0', say: 'parrotHeartReefHollow' },
+        { at: 'overworld/0,15,8', say: 'parrotHeartShellFlats' },
+        { at: 'overworld/0,16,4', say: 'parrotHeartOuterCoral' },
+        { at: 'overworld/0,3,9', flag: 'raceWon', say: 'parrotHeartRace' },
+        { at: 'houseSandpiper/0,0,0', flag: 'sandDollarsDone', say: 'parrotHeartDollars' },
+        { at: 'overworld/0,2,6', flag: 'stepsWon', say: 'parrotHeartSteps' },
+        { at: 'overworld/0,11,9', flag: 'diveDone', say: 'parrotHeartDive' },
+        { at: 'cave6/0,0,0', say: 'parrotHeartSlackwater' },
+        { at: 'cave19/0,0,0', say: 'parrotHeartRootCellar' },
+        { at: 'overworld/0,1,9', say: 'parrotHeartWitch' },
+        { at: 'overworld/0,0,0', say: 'parrotHeartDrownedShore' },
+        { at: 'vault/0,1,0', say: 'parrotHeartVault' },
+        { at: 'eyrie/0,1,0', say: 'parrotHeartEyrie' },
+        { at: 'palace/1,0,2', say: 'parrotHeartChapel' },
+        { at: 'palace/0,1,0', say: 'parrotHeartThalassor' },
+      ] }],
+    ['parrot', 1, 4, { colour: 'blue', perched: true, done: 'parrotErrandsDone',
+      errands: [
+        { flag: 'ledgerDone', say: 'parrotLedger' },
+        { flag: 'bogwaterDone', say: 'parrotBogWater' },
+        { flag: 'kiteDone', say: 'parrotKite' },
+        { flags: LETTER_DONE_FLAGS, say: 'parrotLetters' },
+        { flag: 'buoysWon', say: 'parrotBuoys' },
+        { flag: 'poolWon', say: 'parrotPool' },
+        { flag: 'lighthouseLit', say: 'parrotLamp' },
+      ] }],
+    ['parrot', 8, 2, { colour: 'red', perched: true,
+      chain: { start: 'parrotChainStart', next: 'parrotChainNext', done: 'parrotChainDone' } }],
+    ['parrot', 8, 4, { colour: 'orange', perched: true,
+      tips: ['parrotTipSlide', 'parrotTipSigns', 'parrotTipSpin', 'parrotTipShield', 'parrotTipThrow',
+        'parrotTipWalls', 'parrotTipBlanks', 'parrotTipMaku', 'parrotTipLow'] }],
+  ], { rx: 7, ry: 7, px: 64, py: 88 }, [
+    // Seasons' bird house stands its birds along both walls; these four perch
+    // on stools there, a shelf and the clock on the north wall, a rug between.
+    'ANNhNNkNNB',
+    'W..j.....E',
+    'Ws......sE',
+    'W..rrrr..E',
+    'Ws.rrrr.sE',
+    'W........E',
+    'W........E',
+    'CSSS[]SSSD',
+  ]);
+
   // Ossa opens the Coastwise Chain and closes it. Both of her deals live on one
   // entity, which is what the trader's `deals` list is for: the chain's stage
   // counter picks which of them is live, so she hands over the float on the
@@ -19677,7 +19838,7 @@ function installHouses() {
           'CSSS[]SSSD',
         ],
         entities: [
-          ['npc', 4, 2, { sprite: 'npc_elder', dialogue: 'keeperLight', after: 'keeperAfter', afterFlag: 'lighthouseLit',
+          ['npc', 4, 2, { walk: 'mayor', dialogue: 'keeperLight', after: 'keeperAfter', afterFlag: 'lighthouseLit',
             errand: { need: ['foundLens', 'foundMirror', 'foundOil'], prize: null, flag: 'lampReady',
               ask: 'keeperAsk', partial: 'keeperPartial', thanks: 'keeperThanks' } }],
         ],
@@ -22257,7 +22418,7 @@ __define("game/player.js", function (__exports, __require) {
 
 const { isSideRoom, updateSideView, settleSideView, sideWet, SIDE_HB } = __require("game/sideview.js");
 const { SwordBeam } = __require("game/projectile.js");
-const { Entity, moveEntity, canOccupy, groundFlags, grassPicture, groundTile, touchingDeep, findSafeTile, DIR_VEC, DIRS, beltUnder, enemyHurtRect, knockVector } = __require("game/entity.js");
+const { Entity, moveEntity, canOccupy, groundFlags, grassPicture, groundTile, touchingDeep, findSafeTile, DIR_VEC, DIRS, beltUnder, enemyHurtRect, knockVector, slideRoundCorner } = __require("game/entity.js");
 
 const { F, transformFor, getTileDef, resolveTile } = __require("world/tileset.js");
 const { TILE } = __require("core/screen.js");
@@ -22848,6 +23009,14 @@ class Player extends Entity {
     if (dx || dy) {
       const res = moveEntity(game, this, dx * speed, dy * speed);
       this.animT++;
+      // THE CORNER SLIDE (Seasons' @tileEdgeAdjust): walked square into the
+      // end of a wall, he goes round it instead of stopping. Not while he is
+      // squarely against it — that is a push, and it pushes.
+      if (!(dx && dy) && ((res.hitX && dx) || (res.hitY && dy))
+          && !this.facingWall(game, dx < 0 ? 'left' : dx > 0 ? 'right' : dy < 0 ? 'up' : 'down')
+          && slideRoundCorner(game, this, dx, dy, speed)) {
+        res.hitX = false; res.hitY = false;
+      }
       // Pushing against a wall: show the push pose and try to shove blocks.
       this.pushing = (res.hitX && dx !== 0) || (res.hitY && dy !== 0);
       // The push POSE (and the poke) wants more than a blocked step: Seasons'
@@ -23198,14 +23367,19 @@ class Player extends Entity {
    * no push pose, and the held blade does not poke. Asked of canOccupy, a
    * pixel at a time, so it is the engine's own idea of solid.
    */
-  facingWall(game) {
+  facingWall(game, dir = this.dir) {
+    // The cartridge's own two points for each way (calculateAdjacentWallsBitset,
+    // from his centre: 3 px left and 2 px right of it going up or down, level
+    // with it and 5 px below going sideways), which sit INSIDE our box's
+    // corners. A wall under one of them only is a corner he slides round
+    // (slideRoundCorner); under both, he is against it.
     const { x, y, w, h } = this.hb;
     const pts = {
-      up: [[x, y - 1], [x + w - 1, y - 1]],
-      down: [[x, y + h], [x + w - 1, y + h]],
-      left: [[x - 1, y], [x - 1, y + h - 1]],
-      right: [[x + w, y], [x + w, y + h - 1]],
-    }[this.dir];
+      up: [[x + 2, y - 1], [x + w - 3, y - 1]],
+      down: [[x + 2, y + h], [x + w - 3, y + h]],
+      left: [[x - 1, y], [x - 1, y + h - 2]],
+      right: [[x + w, y], [x + w, y + h - 2]],
+    }[dir];
     return pts.every(([px, py]) => !canOccupy(game,
       { hb: { x: px, y: py, w: 1, h: 1 }, z: this.z, flying: this.flying, caps: this.caps },
       this.x, this.y));
@@ -24707,6 +24881,90 @@ function floatStations(tx, ty, path) {
 __exports["FLOAT_DIRS"] = FLOAT_DIRS;
 __exports["floatSweep"] = floatSweep;
 __exports["floatStations"] = floatStations;
+});
+
+/* ===== src/data/trade.js ===== */
+__define("data/trade.js", function (__exports, __require) {
+// The Coastwise Chain: the eleven things the coast passes hand to hand, and
+// what each of them is.
+//
+// WHY THERE IS A CHAIN AT ALL. Thalassia's sea takes something off one person
+// twice a day and puts it down in front of another, and nobody on this coast
+// has ever got their own property back except by walking it round. The chain is
+// that circulation done deliberately, by hand, once — which is why it starts
+// and ends with the same woman and the same kettle, and why every object in it
+// is a working tool that is useless to whoever the water left it with.
+//
+// THIS FILE IS NOT THE CHAIN'S ORDER. The order lives in the placed `trader`
+// entities in src/data/overworld.js, one `stage` each, and
+// tools/check-trade.mjs reconstructs the sequence from the placed data and
+// proves it is a total order with no gap, no fork and no cycle. A duplicate
+// ordering table here would be a second thing to keep true; a registry of what
+// the objects ARE is not.
+//
+// A trade item is NOT an inventory item. It never enters `progress.items`, it
+// has no level, no verbs and no B-button behaviour, and docs/ITEMS.md's roster
+// — which tools/check-items.mjs asserts the item registry matches exactly —
+// does not mention any of them. The player holds exactly one at a time, in
+// `progress.trade.item`, and the Quest screen is where you look to see which.
+
+const TRADE_ITEMS = {
+  float: {
+    name: 'Cracked Float', icon: 'i_t_float',
+    got: 'A glass net-float with a crack in it. It won\'t hold up a net anymore!',
+  },
+  claw: {
+    name: 'Crab Claw', icon: 'i_t_claw',
+    got: 'A crab claw as big as your hand! The crab doesn\'t need it anymore.',
+  },
+  brick: {
+    name: 'Salt Brick', icon: 'i_t_brick',
+    got: 'A brick of salt from the pans. It\'s heavier than it looks!',
+  },
+  eel: {
+    name: 'Smoked Eel', icon: 'i_t_eel',
+    got: 'A whole smoked eel! It\'ll keep for a week, and smell for two.',
+  },
+  lead: {
+    name: 'Sounding Lead', icon: 'i_t_lead',
+    got: 'An iron weight on a knotted line. It tells you how deep the water is!',
+  },
+  whelk: {
+    name: 'Ringing Whelk', icon: 'i_t_whelk',
+    got: 'A whelk shell that rings like a bell, but only when it\'s wet!',
+  },
+  pearl: {
+    name: 'Slackwater Pearl', icon: 'i_t_pearl',
+    got: 'A pearl from the reef! It only lets them go when the sea stands still.',
+  },
+  cup: {
+    name: 'Bogwood Cup', icon: 'i_t_cup',
+    got: 'A cup carved from a tree that drinks. Nothing kept in it ever goes bad!',
+  },
+  jar: {
+    name: 'Jar of Brine-Jelly', icon: 'i_t_jar',
+    got: 'A jar of something the bog makes. The witch says it\'s bait. Keep the lid on!',
+  },
+  kettle: {
+    name: 'Cold Kettle', icon: 'i_t_kettle',
+    got: 'A kettle full of seawater! Somebody must be missing it.',
+  },
+  bellrope: {
+    name: 'Bell-Rope', icon: 'i_t_rope',
+    got: 'The rope from the old Tide Bell! It sat in a drawer for forty years.',
+  },
+};
+
+function tradeName(id) {
+  return (TRADE_ITEMS[id] && TRADE_ITEMS[id].name) || id;
+}
+
+function tradeIcon(id) {
+  return (TRADE_ITEMS[id] && TRADE_ITEMS[id].icon) || 'i_unknown';
+}
+__exports["TRADE_ITEMS"] = TRADE_ITEMS;
+__exports["tradeName"] = tradeName;
+__exports["tradeIcon"] = tradeIcon;
 });
 
 /* ===== src/data/sprites-objects.js ===== */
@@ -29422,7 +29680,9 @@ const { CHARMS, giveCharm, openCharmCases } = __require("game/scrimshaw.js");
 const { getText } = __require("game/dialogue.js");
 const { ERRANDS, SAND_DOLLAR_FLAGS, LETTERS } = __require("data/errands.js");
 const { FLOAT_DIRS } = __require("game/float-path.js");
-const { PICKUP_LIFE_FRAMES, PICKUP_POP_SPEED, PICKUP_GRAVITY, PICKUP_BOUNCE_MIN, PICKUP_BLINK_FRAMES, BLOCK_SLIDE_SPEED, FAIRY_LEG_SPEEDS, FAIRY_LEG_MIN, FAIRY_LEG_SPAN, FAIRY_HOVER_Z, FAIRY_ARM_FRAMES, NPC_WANDER_PERIOD, NPC_WANDER_SPEED, TOWNSFOLK_WALK_FRAME_FRAMES, ESSENCE_SPARKLE_EVERY, ESSENCE_SPARKLE_SPREAD, BELLOWS_PUSH, BELLOWS_RAFT_SCALE, BELLOWS_WHEEL_COAST, BELL_CHIME_FRAMES, WHEEL_SPIN_BEAT, CARVE_PRICE, CHARM_CASE_MAX, CHARM_LOW_ESSENCES, CHARM_HIGH_ESSENCES, CHARM_CASE_ESSENCES, RACE_SHORE_FRAMES, RACE_POOL_FRAMES, TORCH_FLAME_FRAMES, TORCH_BURN_FRAMES, KEY_FALL_FRAMES, LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES, FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES, BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES } = __require("data/feel.js");
+const { PICKUP_LIFE_FRAMES, PICKUP_POP_SPEED, PICKUP_GRAVITY, PICKUP_BOUNCE_MIN, PICKUP_BLINK_FRAMES, BLOCK_SLIDE_SPEED, FAIRY_LEG_SPEEDS, FAIRY_LEG_MIN, FAIRY_LEG_SPAN, FAIRY_HOVER_Z, FAIRY_ARM_FRAMES, NPC_WANDER_PERIOD, NPC_WANDER_SPEED, TOWNSFOLK_WALK_FRAME_FRAMES, ESSENCE_SPARKLE_EVERY, ESSENCE_SPARKLE_SPREAD, BELLOWS_PUSH, BELLOWS_RAFT_SCALE, BELLOWS_WHEEL_COAST, BELL_CHIME_FRAMES, WHEEL_SPIN_BEAT, CARVE_PRICE, CHARM_CASE_MAX, CHARM_LOW_ESSENCES, CHARM_HIGH_ESSENCES, CHARM_CASE_ESSENCES, RACE_SHORE_FRAMES, RACE_POOL_FRAMES, TORCH_FLAME_FRAMES, TORCH_BURN_FRAMES, KEY_FALL_FRAMES, LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES, FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES, BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES, STANDER_SWAY_HOLD } = __require("data/feel.js");
+const { MAPS, getMap } = __require("world/maps.js");
+const { tradeName } = __require("data/trade.js");
 const { OBJECT_THEMES, TORCH_FLAME_COUNT } = __require("data/sprites-objects.js");
 const { EYEBALL_LOOK } = __require("data/sprites-effects.js");
 const { CUBE_FRAMES, CUBE_ANIMS, CUBE_PUSH_ANIM, CUBE_TOP } = __require("data/sprites-cube.js");
@@ -29908,6 +30168,7 @@ class Chest extends Entity {
     // Seasons' own chest, in its own colours (tools/rip-objects.py).
     this.pal = null;
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.big = !!o.big;
@@ -30168,6 +30429,125 @@ class NPC extends Entity {
 defineEntity('npc', (x, y, o) => new NPC(x, y, o));
 
 // --------------------------------------------------------------------------
+// THE PARROTS' ROOST (S256). Seasons keeps its hint birds in a house in Horon
+// (INTERAC_BIRD, group 1 room $84, standing along both walls); ours keep the
+// house in Palisade Row that nobody used to open. Each parrot knows one kind
+// of thing and, every time it is spoken to, says the next one of them Link
+// has not done yet, going round:
+//
+//   ['parrot', 1, 2, { colour: 'green', perched: true,
+//     hearts: [{ at: 'cave1/0,0,0', say: '...' }, ...], done: '...' }]
+//   ['parrot', ..., { colour: 'blue', errands: [{ flag | flags, say }], done }]
+//   ['parrot', ..., { colour: 'red', chain: { start, next, done } }]
+//   ['parrot', ..., { colour: 'orange', tips: ['...', ...] }]
+//
+// A Piece of Heart is "done" when the save says it was taken
+// (`heartPieceTaken`), an errand when its flag is set, the Chain by its stage.
+// Nothing a parrot says changes the world, so a parrot cannot be wrong in a
+// way that matters except by pointing at something already done, and
+// tools/check-parrots.mjs is what proves that it does not.
+// --------------------------------------------------------------------------
+
+/**
+ * Has the Piece of Heart in `mapId`/`roomKey` been taken? A piece reaches the
+ * player as a placed pickup, a solved room's reward, or something buried, and
+ * each records itself in `progress.secrets` under its own key — the keys
+ * `Game.spawnSpec`, `Game.payReward` and `Game.dredgeTile` write.
+ */
+function heartPieceKeys(mapId, roomKey) {
+  const m = getMap(mapId);
+  const d = m && m.roomDefs[roomKey];
+  if (!d) return [];
+  const keys = [];
+  (d.entities || []).forEach((e, i) => {
+    if (Array.isArray(e) && e[0] === 'pickup' && e[3] && e[3].kind === 'heartPiece') keys.push(`${mapId}:${roomKey}:${i}`);
+  });
+  const spawn = (d.puzzle && d.puzzle.reward && d.puzzle.reward.spawn) || [];
+  spawn.forEach((e, i) => {
+    if (e[0] === 'pickup' && e[3] && e[3].kind === 'heartPiece') keys.push(`${mapId}:${roomKey}:reward${i}`);
+  });
+  for (const b of d.buried || []) if (b[2] === 'heartPiece') keys.push(`${mapId}:${roomKey}:dredge:${b[0]},${b[1]}`);
+  return keys;
+}
+function heartPieceTaken(progress, mapId, roomKey) {
+  const keys = heartPieceKeys(mapId, roomKey);
+  return keys.length > 0 && keys.every(k => progress.secrets && progress.secrets[k]);
+}
+
+class Parrot extends NPC {
+  constructor(x, y, o = {}) {
+    const c = o.colour || 'green';
+    super(x, y, {
+      ...o, sprite: `npc_parrot_${c}_0`,
+      frames: { down: [`npc_parrot_${c}_0`, `npc_parrot_${c}_1`] },
+      rate: STANDER_SWAY_HOLD, faceOnTalk: false,
+    });
+    this.colour = c;
+    this.hearts = o.hearts || null;
+    this.errands = o.errands || null;
+    this.chain = o.chain || null;
+    this.tips = o.tips || null;
+    this.doneText = o.done || null;
+  }
+
+  /** The lines still worth saying, in order. */
+  pending(game) {
+    const p = game.progress;
+    if (this.hearts) {
+      return this.hearts.filter(h => {
+        const [m, k] = h.at.split('/');
+        return h.flag ? !flag(p, h.flag) : !heartPieceTaken(p, m, k);
+      }).map(h => h.say);
+    }
+    if (this.errands) {
+      return this.errands.filter(e => e.flags ? !e.flags.every(f => flag(p, f)) : !flag(p, e.flag)).map(e => e.say);
+    }
+    if (this.tips) return this.tips.slice();
+    return [];
+  }
+
+  /** The next trader on the Chain: the placed trader whose deal is one stage
+   *  on from the save's, wherever it stands. */
+  nextTrader(game) {
+    const st = (game.progress.trade && game.progress.trade.stage) || 0;
+    for (const m of MAPS.values()) {
+      for (const [key, d] of Object.entries(m.roomDefs || {})) {
+        for (const e of d.entities || []) {
+          if (!Array.isArray(e) || !e[3] || !Array.isArray(e[3].deals)) continue;
+          const deal = e[3].deals.find(dl => dl.stage === st + 1);
+          if (deal) return { map: m, key, def: d, deal };
+        }
+      }
+    }
+    return null;
+  }
+  chainPlace(game) {
+    const t = this.nextTrader(game);
+    return t ? (t.def.name || t.map.name) : '?';
+  }
+  chainItem(game) {
+    const id = game.progress.trade && game.progress.trade.item;
+    return tradeName(id) || 'trade';
+  }
+
+  interact(game, player) {
+    if (this.chain) {
+      const st = (game.progress.trade && game.progress.trade.stage) || 0;
+      const next = this.nextTrader(game);
+      game.startDialogue(st === 0 ? this.chain.start : next ? this.chain.next : this.chain.done, this);
+      return;
+    }
+    const list = this.pending(game);
+    if (!list.length) { if (this.doneText) game.startDialogue(this.doneText, this); return; }
+    game.parrotTurn = game.parrotTurn || {};
+    const i = (game.parrotTurn[this.colour] || 0) % list.length;
+    game.parrotTurn[this.colour] = i + 1;
+    game.startDialogue(list[i], this);
+  }
+}
+defineEntity('parrot', (x, y, o) => new Parrot(x, y, o));
+
+// --------------------------------------------------------------------------
 // A race (S155 side content): a `racer` who starts the clock and a
 // `raceGoal` who stops it, sharing a race `id`. The clock lives on the game
 // (Game.startRace); the frames it allows live in feel.js, named here by id so
@@ -30330,6 +30710,7 @@ class Buoy extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 2, y: 4, w: 12, h: 11 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     // Moored in open water nobody walks: check-placement asks no ground of it.
@@ -30638,6 +31019,7 @@ class Sign extends Entity {
     this.sprite = 'o_sign';
     this.pal = null;
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.text = o.text || '...';
@@ -31025,6 +31407,8 @@ class MakuTree extends Trader {
     this.sceneAfter = o.sceneAfter || null;
     this.face = o.face || null;
     this.faceAt = o.faceAt || [0, 0];
+    this.hints = o.hints || [];
+    this.rope = o.rope || null;
   }
 
   /**
@@ -31079,6 +31463,25 @@ class MakuTree extends Trader {
     return this.spent(game);
   }
 
+  /**
+   * WHERE NEXT (S256): what she says when she has nothing to hand over. The
+   * dungeons are played in order, each behind its own key (keys.js), so the
+   * count of Essences names the next one: before its key, who to ask for it
+   * (Farore's word after the last Essence, said once by the conch); with it,
+   * where its door is (what the key's giver said). At five Essences and no
+   * Rod, the rope. Null when the road is open or the scene is owed, which
+   * keep their own lines.
+   */
+  hintFor(game) {
+    const p = game.progress;
+    if (!this.scene || (this.sceneFlag && flag(p, this.sceneFlag))) return null;
+    const n = p.essences.length;
+    if (n >= this.sceneNeed) return this.spent(game) ? null : this.rope;
+    const h = this.hints[n];
+    if (!h) return null;
+    return flag(p, h.flag) ? h.then : h.say;
+  }
+
   interact(game, player) {
     const p = game.progress;
     if (this.playBeat(game)) return;
@@ -31089,6 +31492,14 @@ class MakuTree extends Trader {
     }
     if (this.sceneFlag && flag(p, this.sceneFlag) && this.sceneAfter) {
       game.startDialogue(this.sceneAfter, this);
+      return;
+    }
+    // Nothing to trade this visit: where to go next instead of the old
+    // standing line. A live deal (the rope in hand) is the trade's, below.
+    const hint = !this.liveDeal(game) && this.hintFor(game);
+    if (hint) {
+      if (this.faceOnTalk) this.dir = 'down';
+      game.startDialogue(hint, this);
       return;
     }
     super.interact(game, player);
@@ -31203,6 +31614,7 @@ class PushBlock extends Entity {
     this.sprite = o.sprite || null;
     this.pal = o.pal || null;
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.once = o.once !== false;      // most blocks only move once
@@ -31657,6 +32069,7 @@ class Torch extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 4, y: 6, w: 8, h: 9 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = null;
@@ -31731,6 +32144,7 @@ class GaugeTorch extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 4, y: 6, w: 8, h: 9 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = null;
@@ -31771,6 +32185,7 @@ class EyeStatue extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 0, y: 0, w: 16, h: 16 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = null;
@@ -32219,6 +32634,7 @@ class TideValve extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 1, y: 2, w: 14, h: 13 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = 'rust';
@@ -32396,6 +32812,7 @@ class SunkenBell extends Entity {
     this.w = 16; this.h = 16;
     this.hb = { x: 2, y: 3, w: 12, h: 12 };
     this.solid = true;
+    this.tileLike = true;   // a tile in the cartridge: Link's corner slide goes round it
     this.harmless = true;
     this.shadow = false;
     this.pal = 'rust';
@@ -32436,6 +32853,9 @@ __exports["Chest"] = Chest;
 __exports["walkFrames"] = walkFrames;
 __exports["DRY_LAND"] = DRY_LAND;
 __exports["NPC"] = NPC;
+__exports["heartPieceKeys"] = heartPieceKeys;
+__exports["heartPieceTaken"] = heartPieceTaken;
+__exports["Parrot"] = Parrot;
 __exports["Racer"] = Racer;
 __exports["RaceGoal"] = RaceGoal;
 __exports["StakeMark"] = StakeMark;
@@ -32709,90 +33129,6 @@ __exports["hudLayout"] = hudLayout;
 __exports["drawHud"] = drawHud;
 __exports["drawItemExtra"] = drawItemExtra;
 __exports["drawAreaBanner"] = drawAreaBanner;
-});
-
-/* ===== src/data/trade.js ===== */
-__define("data/trade.js", function (__exports, __require) {
-// The Coastwise Chain: the eleven things the coast passes hand to hand, and
-// what each of them is.
-//
-// WHY THERE IS A CHAIN AT ALL. Thalassia's sea takes something off one person
-// twice a day and puts it down in front of another, and nobody on this coast
-// has ever got their own property back except by walking it round. The chain is
-// that circulation done deliberately, by hand, once — which is why it starts
-// and ends with the same woman and the same kettle, and why every object in it
-// is a working tool that is useless to whoever the water left it with.
-//
-// THIS FILE IS NOT THE CHAIN'S ORDER. The order lives in the placed `trader`
-// entities in src/data/overworld.js, one `stage` each, and
-// tools/check-trade.mjs reconstructs the sequence from the placed data and
-// proves it is a total order with no gap, no fork and no cycle. A duplicate
-// ordering table here would be a second thing to keep true; a registry of what
-// the objects ARE is not.
-//
-// A trade item is NOT an inventory item. It never enters `progress.items`, it
-// has no level, no verbs and no B-button behaviour, and docs/ITEMS.md's roster
-// — which tools/check-items.mjs asserts the item registry matches exactly —
-// does not mention any of them. The player holds exactly one at a time, in
-// `progress.trade.item`, and the Quest screen is where you look to see which.
-
-const TRADE_ITEMS = {
-  float: {
-    name: 'Cracked Float', icon: 'i_t_float',
-    got: 'A glass net-float with a crack in it. It won\'t hold up a net anymore!',
-  },
-  claw: {
-    name: 'Crab Claw', icon: 'i_t_claw',
-    got: 'A crab claw as big as your hand! The crab doesn\'t need it anymore.',
-  },
-  brick: {
-    name: 'Salt Brick', icon: 'i_t_brick',
-    got: 'A brick of salt from the pans. It\'s heavier than it looks!',
-  },
-  eel: {
-    name: 'Smoked Eel', icon: 'i_t_eel',
-    got: 'A whole smoked eel! It\'ll keep for a week, and smell for two.',
-  },
-  lead: {
-    name: 'Sounding Lead', icon: 'i_t_lead',
-    got: 'An iron weight on a knotted line. It tells you how deep the water is!',
-  },
-  whelk: {
-    name: 'Ringing Whelk', icon: 'i_t_whelk',
-    got: 'A whelk shell that rings like a bell, but only when it\'s wet!',
-  },
-  pearl: {
-    name: 'Slackwater Pearl', icon: 'i_t_pearl',
-    got: 'A pearl from the reef! It only lets them go when the sea stands still.',
-  },
-  cup: {
-    name: 'Bogwood Cup', icon: 'i_t_cup',
-    got: 'A cup carved from a tree that drinks. Nothing kept in it ever goes bad!',
-  },
-  jar: {
-    name: 'Jar of Brine-Jelly', icon: 'i_t_jar',
-    got: 'A jar of something the bog makes. The witch says it\'s bait. Keep the lid on!',
-  },
-  kettle: {
-    name: 'Cold Kettle', icon: 'i_t_kettle',
-    got: 'A kettle full of seawater! Somebody must be missing it.',
-  },
-  bellrope: {
-    name: 'Bell-Rope', icon: 'i_t_rope',
-    got: 'The rope from the old Tide Bell! It sat in a drawer for forty years.',
-  },
-};
-
-function tradeName(id) {
-  return (TRADE_ITEMS[id] && TRADE_ITEMS[id].name) || id;
-}
-
-function tradeIcon(id) {
-  return (TRADE_ITEMS[id] && TRADE_ITEMS[id].icon) || 'i_unknown';
-}
-__exports["TRADE_ITEMS"] = TRADE_ITEMS;
-__exports["tradeName"] = tradeName;
-__exports["tradeIcon"] = tradeIcon;
 });
 
 /* ===== src/data/keys.js ===== */
@@ -43308,9 +43644,17 @@ class Game {
     // your pocket rather than restoring a frozen patch you cannot see the
     // reason for.
     this.tide.clearOverrides();
-    this.tide.level = p.tide;
+    // A LOADED GAME STARTS WHERE A DEATH WOULD (S256). Seasons' initializeGame
+    // (code/bank1.s) puts Link at wDeathRespawnBuffer, the point his last
+    // doorway or entrance set — a dungeon's mouth, a house's door — and never
+    // where he stood when he saved; ours put him back on the very pixel. That
+    // was the one way to make a file that cannot be played on: save inside a
+    // pocket a one-way ledge drops into, or on a floor the sea has to be
+    // somewhere else to leave, and every load came back to it. The sea comes
+    // back as it stood at the point, as it does after a death (`respawn`).
+    const s = p.respawn || p.pos;
+    this.tide.level = (s === p.respawn && s.tide != null) ? s.tide : p.tide;
     this.tide.setToggle(p.toggle | 0);
-    const s = p.pos;
     this.player = new Player(s.px, s.py);
     this.player.dir = s.dir || 'down';
     this.mode = 'play';
@@ -80395,14 +80739,29 @@ const DIALOGUE = {
   // the Tide Bell's own rope, once one Essence has woken her enough to work.
   // Master Sword after all five — the sixth is Nereth's own and there is no
   // coming back to her for it.
-  makuWait: 'Hoo... You\'re small, and the sea is big. Bring me an Essence of the Tide, and something that belonged to the old Bell.',
   makuBlocked: 'That\'s the Bell\'s own rope! But my roots are still asleep... Bring me one Essence of the Tide first.',
   makuTree: 'Hoo hoo! The Bell\'s own rope! Hold still... There! The Resonance Rod. Ring it, and every sunken bell will answer.',
-  makuAfter: 'Bring me five Essences, Link. Then I\'ll open the road to the Keep and go back to sleep.',
   // Said on every visit after the road is open. The tree has done its part and
   // says so; the seal on the Abyss Stair is already split by the time the
   // player walks back out to it.
   makuOpened: 'The road to the Keep is open. Hurry along! I\'m going back to sleep.',
+  // WHERE NEXT (S256). Seasons' Maku Tree tells Link where the next Essence
+  // waits every time he comes back to her; ours said "bring me five" for the
+  // whole middle of the game, and Farore's word after each Essence was said
+  // once and gone. She now repeats it: who to ask for the next key, and once
+  // he holds it, where its door is (MakuTree.hintFor). The `b` line of each
+  // pair is the one for when the key is already in his hand.
+  makuHint1: 'Hoo... Farore is waiting in her shrine on Tern Point, down the south shore. She has a piece of the Bell for you.',
+  makuHint1b: 'Hoo... The Tidewash Grotto is east, out on the Shallows. Sound your conch for LOW tide and walk the sandbar over.',
+  makuHint2: 'Hoo hoo! One Essence! The fisherman at Sandpiper Row knows the reef better than anyone. Go and see him.',
+  makuHint2b: 'The Coral Spire is out on the reef, north of Sandpiper Row, past the gap. The Coral Key opens it.',
+  makuHint3: 'The Bogwater Sanctum is locked. The old man in the village square was there when they locked it. Ask him!',
+  makuHint3b: 'The Sanctum is west, past the cracked cliff. You can walk the bog at LOW tide.',
+  makuHint4: 'The Cistern up on the Kell is locked too. The Salters got their water from it. Ask the Salter down by the village well.',
+  makuHint4b: 'The Cistern is up on the Kell. Go north through the Deep Cut, then west along the cliffs.',
+  makuHint5: 'The digger in the village square has been itching to dig for a week. Go and see him!',
+  makuHint5b: 'The Shrine is in the Drowned Wood. Take the wood road north of the village.',
+  makuHintRope: 'Five Essences, and my roots still can\'t feel the Bell! Bring me its rope. Ossa\'s chain of trades ends with it.',
 
 
   // ---- the Coastwise Chain -------------------------------------------------
@@ -80601,6 +80960,51 @@ const DIALOGUE = {
   fisher1After: 'The sea comes and goes right on time now. Funny... I\'d gotten used to the old one!',
   reefFisherAfter: 'The reef\'s been calmer lately. The fish are back where they belong!',
   salterElderAfter: 'Salt\'s winning again up at the pans. Not that I\'d call that good news. I don\'t call anything good news.',
+
+  // ---- the Parrots' Roost (S256) -----------------------------------------
+  // Four of Seasons' hint birds in the house in Palisade Row that nobody used
+  // to open. Each knows one kind of thing and, on each visit, tells the next
+  // one of it Link has not done yet, round and round (objects.js Parrot):
+  // GREEN the Pieces of Heart out in the world, BLUE who has lost something,
+  // RED the Coastwise Chain's next step, ORANGE how things work.
+  parrotHeartBluff: 'Squawk! A Piece of Heart sits in the Bluff Grotto. Its door is on West Bluff, just west of the village!',
+  parrotHeartReefHollow: 'Squawk! The Reef Hollow, a cave on the Sunken Reef, has a Piece of Heart on its seafloor. Go at LOW tide!',
+  parrotHeartShellFlats: 'Squawk! A Piece of Heart is lying right out in the open on Shell Flats. Go and pick it up!',
+  parrotHeartOuterCoral: 'Squawk! There\'s a Piece of Heart out on the Outer Coral, past the reef. The sea covers it at HIGH tide!',
+  parrotHeartRace: 'Squawk! The kid on South Bluff races people to Pip on the sandbar. Only at LOW tide, and don\'t stop running!',
+  parrotHeartDollars: 'Squawk! The beachcomber in Sandpiper Cottage wants five sand dollars from the dunes. Only LOW tide shows them!',
+  parrotHeartSteps: 'Squawk! The bog-keeper in Reedbank dares people across his pool in three conch calls. Talk to him at LOW tide!',
+  parrotHeartDive: 'Squawk! Dov at the Wrecked Hull lost five casks in the deep pool. Walk the seafloor and bring them up in one breath!',
+  parrotHeartSlackwater: 'Squawk! High on the Wind Shelf, up on the Kell, a sea cave hides in the cliff. Its mouth only shows at LOW tide!',
+  parrotHeartRootCellar: 'Squawk! In Rootwater, in the Drowned Wood, a rock face has a crack in it. Bomb it, and mind the tide inside!',
+  parrotHeartWitch: 'Squawk! Something\'s buried by the bog witch\'s hut in the Marsh. Fish for it with your Dredge Line!',
+  parrotHeartDrownedShore: 'Squawk! Something\'s buried on the Drowned Shore. Ring your Rod by the bell there, and listen!',
+  parrotHeartVault: 'Squawk! Under the Salt Pan Vault there\'s a lower vault, and a salt ghost at the bottom. Fight it at HIGH tide!',
+  parrotHeartEyrie: 'Squawk! A harpy roosts in the Gullwind Eyrie, up the north cliff of Kell Corner. Bring the Ferryman\'s Coin!',
+  parrotHeartChapel: 'Squawk! The Sunken Palace has a chapel behind a drowned wall. Pin its whirlpools with the Anchor, then swim over!',
+  parrotHeartThalassor: 'Squawk! Something big sleeps under the Sunken Palace\'s Throne Pool. Ride its whirlpool down at HIGH tide!',
+  parrotHeartsDone: 'Squawk! You\'ve found every Piece of Heart out in the world! Any others are down in the dungeons.',
+  parrotLedger: 'Squawk! The shopkeeper lost his ledger in a gale. It blew down onto the South Sands!',
+  parrotBogWater: 'Squawk! The mum in the house on the square wants the jar her husband left filling at Bog Head, in the Marsh!',
+  parrotKite: 'Squawk! Her boy\'s kite is stuck up a tree in Bluff Hollow. A good gust of wind would bring it down!',
+  parrotLetters: 'Squawk! At LOW tide, bottles wash up on the beaches with letters in them. Take each one to the person it\'s for!',
+  parrotBuoys: 'Squawk! A sailor in Sunken Cove plays tunes on the bell buoys. Ring them back to him with your Rod!',
+  parrotPool: 'Squawk! A Kelper at the Drowned Ring dares people to grow stakes on his floats before the clock runs out!',
+  parrotLamp: 'Squawk! The lighthouse keeper on the Drowned Shore lost three parts of his lamp to the sea. Help him!',
+  parrotErrandsDone: 'Squawk! Nobody\'s lost anything! Nobody wants anything! It\'s so quiet. I don\'t like it!',
+  parrotChainStart: 'Squawk! Ossa, the net-mender on Village Shore, has something she doesn\'t want. Go and ask her!',
+  // The Chain's live step, read off the placed traders (Parrot.chainHint).
+  parrotChainNext: (game, npc) => `Squawk! Somebody in ${npc.chainPlace(game)} would trade for your ${npc.chainItem(game)}!`,
+  parrotChainDone: 'Squawk! Ossa\'s chain is done, and the Maku Tree\'s got her rope. Everybody\'s happy!',
+  parrotTipSlide: 'Squawk! Walk into the corner of a wall and you\'ll slip round it. No need to line yourself up!',
+  parrotTipSigns: 'Squawk! A sign only reads from the front. Stand below it and face it!',
+  parrotTipSpin: 'Squawk! Hold the sword button and the blade stays out. Let go when it flashes and you\'ll spin!',
+  parrotTipShield: 'Squawk! Hold up your shield and some enemies bounce right off it!',
+  parrotTipThrow: 'Squawk! A pot or a rock thrown at an enemy hurts it!',
+  parrotTipWalls: 'Squawk! Once you can swim, a low wall is no wall at all at HIGH tide!',
+  parrotTipBlanks: 'Squawk! Blank charms come up when you dredge the seafloor. The scrimshander in the square carves them!',
+  parrotTipMaku: 'Squawk! Lost? The Maku Tree always knows where you should go next!',
+  parrotTipLow: 'Squawk! The sea leaves things behind at LOW tide. Walk the wet sand and look!',
 };
 
 const CUTSCENES = {
@@ -84474,6 +84878,13 @@ __define("data/sprites-npcs.js", function (__exports, __require) {
 // spr_zelda_1), each in its
 // interaction's tile base and palette, in the shared four-way walk of
 // interaction3eOamDataPointers, from the same disassembly.
+//
+// And the townsfolk who stand (npc_seakid_*, npc_woodkid_*, S256): two
+// of Seasons' own people (INTERAC_FICKLE_GIRL in spr_talon_sunkencitygirl,
+// INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own
+// default animation, tile base and palette, the same way Farore is cut;
+// and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in
+// spr_goron_parrot, subids 0-3, one palette each.
 
 const { sprites } = __require("gfx/art.js");
 const { registerPalettes } = __require("gfx/palettes.js");
@@ -84617,6 +85028,168 @@ const NPC_ART = {
     .....3333333....
     ......30003.....
     .......333......` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_blue_0: { pal: 'npc_parrot_blue_0', art: `
+    .........33.....
+    ...33333..33....
+    ..3111113333....
+    .3333100033.....
+    .300130303......
+    .3330300013.....
+    .3003311113.....
+    .30031111133....
+    .310311311113...
+    ..333131111103..
+    ..3111311110003.
+    ..311113110033..
+    ..3111133333113.
+    ...3111300333313
+    ....33303303.333
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_blue_1: { pal: 'npc_parrot_blue_1', art: `
+    ................
+    ........33......
+    ..33333..33.....
+    .3111113333.....
+    3333100033......
+    300130303.......
+    3330300013......
+    3003311113......
+    300311111133....
+    3103111311113...
+    .3331131111103..
+    .31111311110003.
+    .311111311003313
+    ..31111333333333
+    ...333303303....
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_green_0: { pal: 'npc_parrot_green_0', art: `
+    .........33.....
+    ...33333..33....
+    ..3111113333....
+    .3333100033.....
+    .300130303......
+    .3330300013.....
+    .3003311113.....
+    .30031111133....
+    .310311311113...
+    ..333131111103..
+    ..3111311110003.
+    ..311113110033..
+    ..3111133333113.
+    ...3111300333313
+    ....33303303.333
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_green_1: { pal: 'npc_parrot_green_1', art: `
+    ................
+    ........33......
+    ..33333..33.....
+    .3111113333.....
+    3333100033......
+    300130303.......
+    3330300013......
+    3003311113......
+    300311111133....
+    3103111311113...
+    .3331131111103..
+    .31111311110003.
+    .311111311003313
+    ..31111333333333
+    ...333303303....
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_orange_0: { pal: 'npc_parrot_orange_0', art: `
+    .........33.....
+    ...33333..33....
+    ..3111113333....
+    .3333100033.....
+    .300130303......
+    .3330300013.....
+    .3003311113.....
+    .30031111133....
+    .310311311113...
+    ..333131111103..
+    ..3111311110003.
+    ..311113110033..
+    ..3111133333113.
+    ...3111300333313
+    ....33303303.333
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_orange_1: { pal: 'npc_parrot_orange_1', art: `
+    ................
+    ........33......
+    ..33333..33.....
+    .3111113333.....
+    3333100033......
+    300130303.......
+    3330300013......
+    3003311113......
+    300311111133....
+    3103111311113...
+    .3331131111103..
+    .31111311110003.
+    .311111311003313
+    ..31111333333333
+    ...333303303....
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_red_0: { pal: 'npc_parrot_red_0', art: `
+    .........33.....
+    ...33333..33....
+    ..3111113333....
+    .3333100033.....
+    .300130303......
+    .3330300013.....
+    .3003311113.....
+    .30031111133....
+    .310311311113...
+    ..333131111103..
+    ..3111311110003.
+    ..311113110033..
+    ..3111133333113.
+    ...3111300333313
+    ....33303303.333
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_parrot_red_1: { pal: 'npc_parrot_red_1', art: `
+    ................
+    ........33......
+    ..33333..33.....
+    .3111113333.....
+    3333100033......
+    300130303.......
+    3330300013......
+    3003311113......
+    300311111133....
+    3103111311113...
+    .3331131111103..
+    .31111311110003.
+    .311111311003313
+    ..31111333333333
+    ...333303303....
+    ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_seakid_0: { pal: 'npc_seakid_0', art: `
+    ................
+    ................
+    ....3333333.....
+    ...333033333....
+    ..33000003333...
+    ..30000000333...
+    ..303003003033..
+    3330300300003133
+    3331100110033333
+    33.300000033..33
+    ..3133333313....
+    ..30301103003...
+    ..33110013003...
+    ...3111111333...
+    ..3000111113....
+    ..3333333333....` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_shopkeeper: { pal: 'npc_shopkeeper', art: `
     ....2222222.....
@@ -85320,6 +85893,42 @@ const NPC_ART = {
     .31111111111133.
     .33333333333333.` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_woodkid_0: { pal: 'npc_woodkid_0', art: `
+    .....333333.....
+    ....33333333....
+    ...3333333333...
+    ...3333303333...
+    ...3333303333...
+    ..303333033303..
+    ..3030300303033.
+    .313003003003133
+    3331300000031333
+    3333330000333333
+    333303333330333.
+    .3303011103003..
+    ..303100013003..
+    ..331111111333..
+    ...3000011113...
+    ...3333333333...` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_woodkid_1: { pal: 'npc_woodkid_1', art: `
+    .....333333.....
+    ....33333333....
+    ...3333333333...
+    ...3333033333...
+    ...3333033333...
+    ..303330333303..
+    .3303030030303..
+    331300300300313.
+    3331300000031333
+    3333330000333333
+    .333033333303333
+    ..3003011103033.
+    ..300310001303..
+    ..333111111133..
+    ...3111100003...
+    ...3333333333...` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_zelda: { pal: 'npc_zelda', art: `
     ......222222....
     ......211112....
@@ -85355,6 +85964,15 @@ const NPC_ART_PALETTES = {
   npc_farore_book: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_fisher: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_fisher2: ['#ffd38c', '#10aa42', '#ff0829', '#000000'],
+  npc_parrot_blue_0: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
+  npc_parrot_blue_1: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
+  npc_parrot_green_0: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_parrot_green_1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_parrot_orange_0: ['#ffd68c', '#ff7b08', '#ff7b08', '#000000'],
+  npc_parrot_orange_1: ['#ffd68c', '#ff7b08', '#ff7b08', '#000000'],
+  npc_parrot_red_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
+  npc_parrot_red_1: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
+  npc_seakid_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
   npc_shopkeeper: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_villager: ['#ffd38c', '#ff0829', '#000000', '#000000'],
   npc_villager2: ['#ffd38c', '#ff0829', '#000000', '#000000'],
@@ -85394,6 +86012,8 @@ const NPC_ART_PALETTES = {
   npc_walk_oldman_s1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_walk_oldman_u0: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_walk_oldman_u1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_woodkid_0: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
+  npc_woodkid_1: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
   npc_zelda: ['#ffd38c', '#ff0829', '#000000', '#000000'],
 };
 
