@@ -1478,6 +1478,7 @@ function optionalKit(T, P) {
   const out = {
     ['dFloor' + T]: own('Floor', 0),
     ['dFloor' + T + 'Alt']: own('FloorAlt', 0),
+    ['dFloor' + T + 'Deco']: own('FloorDeco', 0),
     ['dWall' + T]: own('Fill', F.SOLID, { ring: {
       TL: P + 'RingTL', TR: P + 'RingTR', BL: P + 'RingBL', BR: P + 'RingBR',
       N: P + 'RingN', S: P + 'RingS', W: P + 'RingW', E: P + 'RingE',
@@ -2885,6 +2886,8 @@ export function installCoreTiles() {
     // pool you could not stand in.
     dFloorGrotto: { art: ART.gFloor, pal: 'gFloor' },
     dFloorGrottoAlt: { art: ART.gFloorAlt, pal: 'gFloorAlt' },
+    // The carpet (S256): a third floor, decoration only (rip-dungeon-themes.py).
+    dFloorGrottoDeco: { art: ART.gFloorDeco, pal: 'gFloorDeco' },
     dWallGrotto: { art: ART.gRingN, pal: 'gRingN', flags: F.SOLID, ring: {
       TL: 'gRingTL', TR: 'gRingTR', BL: 'gRingBL', BR: 'gRingBR',
       N: 'gRingN', S: 'gRingS', W: 'gRingW', E: 'gRingE',
@@ -2974,6 +2977,8 @@ export function installCoreTiles() {
     dSumpCoral: { tide: ['dPitCoral', 'dWaterD', 'dWaterD'] },
     dDrainCoral: { tide: ['dPitCoral', 'dWaterS', 'dWaterD'] },
     dFloorCoralAlt: { art: ART.cFloorAlt, pal: 'cFloorAlt' },
+    // The carpet (S256): a third floor, decoration only (rip-dungeon-themes.py).
+    dFloorCoralDeco: { art: ART.cFloorDeco, pal: 'cFloorDeco' },
     dWallCoral: { art: ART.cFill, pal: 'cFill', flags: F.SOLID, ring: {
       TL: 'cRingTL', TR: 'cRingTR', BL: 'cRingBL', BR: 'cRingBR',
       N: 'cRingN', S: 'cRingS', W: 'cRingW', E: 'cRingE',
@@ -3016,6 +3021,8 @@ export function installCoreTiles() {
     // open doorway with plain runs, so there are no jambs.
     dFloorBog: { art: ART.bFloor, pal: 'bFloor' },
     dFloorBogAlt: { art: ART.bFloorAlt, pal: 'bFloorAlt' },
+    // The carpet (S256): a third floor, decoration only (rip-dungeon-themes.py).
+    dFloorBogDeco: { art: ART.bFloorDeco, pal: 'bFloorDeco' },
     dWallBog: { art: ART.bFill, pal: 'bFill', flags: F.SOLID, ring: {
       TL: 'bRingTL', TR: 'bRingTR', BL: 'bRingBL', BR: 'bRingBR',
       N: 'bRingN', S: 'bRingS', W: 'bRingW', E: 'bRingE',
@@ -3066,6 +3073,8 @@ export function installCoreTiles() {
     // south doorway cuts the bevel; its side doorways are plain gaps.
     dFloorCistern: { art: ART.xFloor, pal: 'xFloor' },
     dFloorCisternAlt: { art: ART.xFloorAlt, pal: 'xFloorAlt' },
+    // The carpet (S256): a third floor, decoration only (rip-dungeon-themes.py).
+    dFloorCisternDeco: { art: ART.xFloorDeco, pal: 'xFloorDeco' },
     dWallCistern: { art: ART.xFill, pal: 'xFill', flags: F.SOLID, ring: {
       TL: 'xRingTL', TR: 'xRingTR', BL: 'xRingBL', BR: 'xRingBR',
       N: 'xRingN', S: 'xRingS', W: 'xRingW', E: 'xRingE',
@@ -3170,6 +3179,8 @@ export function installCoreTiles() {
     dSumpWood: { tide: ['dPitWood', 'dWaterD', 'dWaterD'] },
     dDrainWood: { tide: ['dPitWood', 'dWaterS', 'dWaterD'] },
     dFloorWoodAlt: { art: ART.rFloorAlt, pal: 'rFloorAlt' },
+    // The carpet (S256): a third floor, decoration only (rip-dungeon-themes.py).
+    dFloorWoodDeco: { art: ART.rFloorDeco, pal: 'rFloorDeco' },
     dWallWood: { art: ART.rFill, pal: 'rFill', flags: F.SOLID, ring: {
       TL: 'rRingTL', TR: 'rRingTR', BL: 'rRingBL', BR: 'rRingBR',
       N: 'rRingN', S: 'rRingS', W: 'rRingW', E: 'rRingE',
@@ -3412,6 +3423,8 @@ export function installCoreTiles() {
     dSumpAbyss: { tide: ['dPitAbyss', 'dWaterD', 'dWaterD'] },
     dDrainAbyss: { tide: ['dPitAbyss', 'dWaterS', 'dWaterD'] },
     dFloorAbyssAlt: { art: ART.kFloorAlt, pal: 'kFloorAlt' },
+    // The carpet (S256): a third floor, decoration only (rip-dungeon-themes.py).
+    dFloorAbyssDeco: { art: ART.kFloorDeco, pal: 'kFloorDeco' },
     dWallAbyss: { art: ART.kFill, pal: 'kFill', flags: F.SOLID, ring: {
       TL: 'kRingTL', TR: 'kRingTR', BL: 'kRingBL', BR: 'kRingBR',
       N: 'kRingN', S: 'kRingS', W: 'kRingW', E: 'kRingE',
@@ -3464,6 +3477,7 @@ export function installCoreTiles() {
     // there is no floor under the Hold).
     dFloorAbyssIce: { art: ART.holdFloor, pal: 'holdFloor' },
     dFloorAbyssIceAlt: { art: ART.holdFloorAlt, pal: 'holdFloorAlt' },
+    dFloorAbyssIceDeco: { art: ART.holdFloorDeco, pal: 'holdFloorDeco' },
     dIceAbyss: { art: ART.holdIce, pal: 'holdIce', flags: F.ICE },
     dWallAbyssIce: { art: ART.holdFill, pal: 'holdFill', flags: F.SOLID, ring: {
       TL: 'holdRingTL', TR: 'holdRingTR', BL: 'holdRingBL', BR: 'holdRingBR',

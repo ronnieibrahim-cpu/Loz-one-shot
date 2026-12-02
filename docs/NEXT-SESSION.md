@@ -72,11 +72,31 @@ inside terrain, no stuck mode — the engine is robust.
   D5 gives exactly one dead end.
 - Guide: the Root Cellar (was "the Hollow Den"), the Maku Tree's new role.
 
+### Built after the human's "automate it all" (their word: decide what is worthy)
+- THE DUNGEON CARPETS. Every dungeon kit gains a third floor, `:` ->
+  `dFloor<Theme>Deco` (tiles-core.js; optionalKit `own('FloorDeco', 0)`;
+  legends.js theme() `':': floor + 'Deco'`), cut by rip-dungeon-themes.py's
+  "THE DUNGEON CARPETS (S256)" block from each source dungeon's decorative
+  floors: Grotto $a2 olive (mazeIce), Crypt kit $a5, Moth $a2, Dragon $a3,
+  Ruins $a3, Keep $a3 (mazeFire), Hold $a2 (mazeIce), and the optional three
+  (Hero's Cave $a3, Snake's Remains $a2, Mermaid's Cave $a3). validate.mjs
+  SHARED pairs `dFloor`/`dFloor%Deco`. tools/oneshot/dress-dungeons.mjs laid
+  them (re-runnable, deterministic by room key): per 15x11 screen, four 3x3
+  corner panels (2x2 where 3x3 will not fit) framing what stands there, a
+  5x3 or 3x3 centre carpet, or nothing; a panel whole or not at all; only
+  `.` -> `:`; no tide digit in or beside a panel; skips `side` and
+  `floorRoom` rooms. 75 rooms. NOT `,`: Room.floorSubFor draws dFloorWet and
+  dFloorCrack as the theme's `,`, so `,` reads as damp floor. A band round
+  the whole room was tried and dropped (a rug in every room), and the
+  Grotto's orange $a3 read garish beside its blue; olive kept. All 70
+  checkers and the playthrough (49/49) green. Pictures:
+  docs/briefs/s256/dressing-before-d1.png, dressing-after-d1.png,
+  dressing-after-d5.png beside dressing-seasons-source.png.
+
 ### Found, not changed (for the human)
-- DUNGEON ROOMS ARE SPARSE next to Seasons'. The source dungeons dress rooms
-  with big worn-floor streaks, block clusters, inner wall pieces and statues;
-  ours are mostly plain rectangles with a few objects (docs/briefs/s256/).
-  Re-dressing ~250 rooms is a look change: OFFERED, not done.
+- DUNGEON ROOMS WERE SPARSE next to Seasons'. Offered, then DONE as a look
+  change only (below, "after automate it all"); block clusters, inner wall
+  pieces and statues would change layouts and were not touched.
 - LINK'S HEAD: Seasons' top probe is centre-3 (sprite row 5); our box top is
   row 8, so he gets 3 px further into a north wall. One box cannot match the
   cartridge's 6-px-tall sideways profile and 10-px-tall vertical one at once;
