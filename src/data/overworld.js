@@ -3167,17 +3167,21 @@ const rooms = {
   },
   '0,7,7': {
     name: "Palisade Row",
-    // A house nobody opens, inside a log palisade.
+    // The house inside the log palisade that nobody used to open: the
+    // Parrots' Roost since S256 (houseRoost), Seasons' hint birds' house.
     legend: 'horon', music: 'tidewatch',
     map: [
       'TTTTTTTTTT',
       'TTTTTTTTTT',
-      'gylkkklyTT',
-      'gylkkklyTT',
-      'gylkkklygg',
+      'gylhhhlyTT',
+      'gylhhhlyTT',
+      'gylhhhlygg',
       '..........',
       'ggTTvg.ggg',
       'ggTTvg.ggg',
+    ],
+    warps: [
+      { x: 4, y: 4, to: { map: 'houseRoost', floor: 0, rx: 0, ry: 0, px: 72, py: 96 } },
     ],
     entities: [
       // Wenna. Until the player holds a blade, she says where one is (S158).
@@ -4006,6 +4010,59 @@ function installHouses() {
     'Wrrr...s.E',
     'Woor...()E',
     'Woor....sE',
+    'CSSS[]SSSD',
+  ]);
+
+  // THE PARROTS' ROOST (S256). Seasons keeps its hint birds in a Horon house,
+  // standing along both walls (INTERAC_BIRD, group 1 room $84); ours perch on
+  // stools along the walls of the Palisade Row house. One colour to one kind
+  // of secret, each told round on every visit (objects.js Parrot); what each
+  // says is proved by tools/check-parrots.mjs.
+  home('houseRoost', "The Parrots' Roost", 'house', [
+    ['parrot', 1, 2, { colour: 'green', perched: true, done: 'parrotHeartsDone',
+      hearts: [
+        { at: 'cave1/0,0,0', say: 'parrotHeartBluff' },
+        { at: 'cave2/0,0,0', say: 'parrotHeartReefHollow' },
+        { at: 'overworld/0,15,8', say: 'parrotHeartShellFlats' },
+        { at: 'overworld/0,16,4', say: 'parrotHeartOuterCoral' },
+        { at: 'overworld/0,3,9', flag: 'raceWon', say: 'parrotHeartRace' },
+        { at: 'houseSandpiper/0,0,0', flag: 'sandDollarsDone', say: 'parrotHeartDollars' },
+        { at: 'overworld/0,2,6', flag: 'stepsWon', say: 'parrotHeartSteps' },
+        { at: 'overworld/0,11,9', flag: 'diveDone', say: 'parrotHeartDive' },
+        { at: 'cave6/0,0,0', say: 'parrotHeartSlackwater' },
+        { at: 'cave19/0,0,0', say: 'parrotHeartRootCellar' },
+        { at: 'overworld/0,1,9', say: 'parrotHeartWitch' },
+        { at: 'overworld/0,0,0', say: 'parrotHeartDrownedShore' },
+        { at: 'vault/0,1,0', say: 'parrotHeartVault' },
+        { at: 'eyrie/0,1,0', say: 'parrotHeartEyrie' },
+        { at: 'palace/1,0,2', say: 'parrotHeartChapel' },
+        { at: 'palace/0,1,0', say: 'parrotHeartThalassor' },
+      ] }],
+    ['parrot', 1, 4, { colour: 'blue', perched: true, done: 'parrotErrandsDone',
+      errands: [
+        { flag: 'ledgerDone', say: 'parrotLedger' },
+        { flag: 'bogwaterDone', say: 'parrotBogWater' },
+        { flag: 'kiteDone', say: 'parrotKite' },
+        { flags: LETTER_DONE_FLAGS, say: 'parrotLetters' },
+        { flag: 'buoysWon', say: 'parrotBuoys' },
+        { flag: 'poolWon', say: 'parrotPool' },
+        { flag: 'lighthouseLit', say: 'parrotLamp' },
+      ] }],
+    ['parrot', 8, 2, { colour: 'red', perched: true,
+      chain: { start: 'parrotChainStart', next: 'parrotChainNext', done: 'parrotChainDone' } }],
+    ['parrot', 8, 4, { colour: 'orange', perched: true,
+      tips: ['parrotTipSlide', 'parrotTipSigns', 'parrotTipSpin', 'parrotTipShield', 'parrotTipThrow',
+        'parrotTipWalls', 'parrotTipBlanks', 'parrotTipMaku', 'parrotTipLow'] }],
+  ], { rx: 7, ry: 7, px: 64, py: 88 }, [
+    // Seasons' bird house stands its birds along both walls; these four perch
+    // on stools there, a shelf and the clock on the north wall, a rug between.
+    'ANNhNNkNNB',
+    'W..j.....E',
+    'Ws......sE',
+    'W..rrrr..E',
+    'Ws.rrrr.sE',
+    'W........E',
+    'W........E',
     'CSSS[]SSSD',
   ]);
 

@@ -147,7 +147,13 @@ export const REQUIRED_SPRITES = {
     'npc_walk_hunter_d0', 'npc_walk_hunter_d1', 'npc_walk_hunter_u0',
     'npc_walk_hunter_u1', 'npc_walk_hunter_s0', 'npc_walk_hunter_s1',
     'npc_walk_holly_d0', 'npc_walk_holly_d1', 'npc_walk_holly_u0',
-    'npc_walk_holly_u1', 'npc_walk_holly_s0', 'npc_walk_holly_s1'
+    'npc_walk_holly_u1', 'npc_walk_holly_s0', 'npc_walk_holly_s1',
+    // Seasons' townsfolk who stand (S256): Sennit, Wick, and the four
+    // parrots of the Roost, each cut from its own interaction (rip-npcs.py
+    // STANDERS).
+    'npc_seakid_0', 'npc_woodkid_0', 'npc_woodkid_1',
+    'npc_parrot_green_0', 'npc_parrot_green_1', 'npc_parrot_blue_0', 'npc_parrot_blue_1',
+    'npc_parrot_red_0', 'npc_parrot_red_1', 'npc_parrot_orange_0', 'npc_parrot_orange_1',
   ],
 
   // ---- pack: sprites-races.js ------------------------------------------

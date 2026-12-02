@@ -29,7 +29,10 @@ import {
   LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES,
   FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES,
   BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES,
+  STANDER_SWAY_HOLD,
 } from '../data/feel.js';
+import { MAPS, getMap } from '../world/maps.js';
+import { tradeName } from '../data/trade.js';
 import { OBJECT_THEMES, TORCH_FLAME_COUNT } from '../data/sprites-objects.js';
 import { EYEBALL_LOOK } from '../data/sprites-effects.js';
 import { CUBE_FRAMES, CUBE_ANIMS, CUBE_PUSH_ANIM, CUBE_TOP } from '../data/sprites-cube.js';
@@ -774,6 +777,125 @@ export class NPC extends Entity {
   }
 }
 defineEntity('npc', (x, y, o) => new NPC(x, y, o));
+
+// --------------------------------------------------------------------------
+// THE PARROTS' ROOST (S256). Seasons keeps its hint birds in a house in Horon
+// (INTERAC_BIRD, group 1 room $84, standing along both walls); ours keep the
+// house in Palisade Row that nobody used to open. Each parrot knows one kind
+// of thing and, every time it is spoken to, says the next one of them Link
+// has not done yet, going round:
+//
+//   ['parrot', 1, 2, { colour: 'green', perched: true,
+//     hearts: [{ at: 'cave1/0,0,0', say: '...' }, ...], done: '...' }]
+//   ['parrot', ..., { colour: 'blue', errands: [{ flag | flags, say }], done }]
+//   ['parrot', ..., { colour: 'red', chain: { start, next, done } }]
+//   ['parrot', ..., { colour: 'orange', tips: ['...', ...] }]
+//
+// A Piece of Heart is "done" when the save says it was taken
+// (`heartPieceTaken`), an errand when its flag is set, the Chain by its stage.
+// Nothing a parrot says changes the world, so a parrot cannot be wrong in a
+// way that matters except by pointing at something already done, and
+// tools/check-parrots.mjs is what proves that it does not.
+// --------------------------------------------------------------------------
+
+/**
+ * Has the Piece of Heart in `mapId`/`roomKey` been taken? A piece reaches the
+ * player as a placed pickup, a solved room's reward, or something buried, and
+ * each records itself in `progress.secrets` under its own key — the keys
+ * `Game.spawnSpec`, `Game.payReward` and `Game.dredgeTile` write.
+ */
+export function heartPieceKeys(mapId, roomKey) {
+  const m = getMap(mapId);
+  const d = m && m.roomDefs[roomKey];
+  if (!d) return [];
+  const keys = [];
+  (d.entities || []).forEach((e, i) => {
+    if (Array.isArray(e) && e[0] === 'pickup' && e[3] && e[3].kind === 'heartPiece') keys.push(`${mapId}:${roomKey}:${i}`);
+  });
+  const spawn = (d.puzzle && d.puzzle.reward && d.puzzle.reward.spawn) || [];
+  spawn.forEach((e, i) => {
+    if (e[0] === 'pickup' && e[3] && e[3].kind === 'heartPiece') keys.push(`${mapId}:${roomKey}:reward${i}`);
+  });
+  for (const b of d.buried || []) if (b[2] === 'heartPiece') keys.push(`${mapId}:${roomKey}:dredge:${b[0]},${b[1]}`);
+  return keys;
+}
+export function heartPieceTaken(progress, mapId, roomKey) {
+  const keys = heartPieceKeys(mapId, roomKey);
+  return keys.length > 0 && keys.every(k => progress.secrets && progress.secrets[k]);
+}
+
+export class Parrot extends NPC {
+  constructor(x, y, o = {}) {
+    const c = o.colour || 'green';
+    super(x, y, {
+      ...o, sprite: `npc_parrot_${c}_0`,
+      frames: { down: [`npc_parrot_${c}_0`, `npc_parrot_${c}_1`] },
+      rate: STANDER_SWAY_HOLD, faceOnTalk: false,
+    });
+    this.colour = c;
+    this.hearts = o.hearts || null;
+    this.errands = o.errands || null;
+    this.chain = o.chain || null;
+    this.tips = o.tips || null;
+    this.doneText = o.done || null;
+  }
+
+  /** The lines still worth saying, in order. */
+  pending(game) {
+    const p = game.progress;
+    if (this.hearts) {
+      return this.hearts.filter(h => {
+        const [m, k] = h.at.split('/');
+        return h.flag ? !flag(p, h.flag) : !heartPieceTaken(p, m, k);
+      }).map(h => h.say);
+    }
+    if (this.errands) {
+      return this.errands.filter(e => e.flags ? !e.flags.every(f => flag(p, f)) : !flag(p, e.flag)).map(e => e.say);
+    }
+    if (this.tips) return this.tips.slice();
+    return [];
+  }
+
+  /** The next trader on the Chain: the placed trader whose deal is one stage
+   *  on from the save's, wherever it stands. */
+  nextTrader(game) {
+    const st = (game.progress.trade && game.progress.trade.stage) || 0;
+    for (const m of MAPS.values()) {
+      for (const [key, d] of Object.entries(m.roomDefs || {})) {
+        for (const e of d.entities || []) {
+          if (!Array.isArray(e) || !e[3] || !Array.isArray(e[3].deals)) continue;
+          const deal = e[3].deals.find(dl => dl.stage === st + 1);
+          if (deal) return { map: m, key, def: d, deal };
+        }
+      }
+    }
+    return null;
+  }
+  chainPlace(game) {
+    const t = this.nextTrader(game);
+    return t ? (t.def.name || t.map.name) : '?';
+  }
+  chainItem(game) {
+    const id = game.progress.trade && game.progress.trade.item;
+    return tradeName(id) || 'trade';
+  }
+
+  interact(game, player) {
+    if (this.chain) {
+      const st = (game.progress.trade && game.progress.trade.stage) || 0;
+      const next = this.nextTrader(game);
+      game.startDialogue(st === 0 ? this.chain.start : next ? this.chain.next : this.chain.done, this);
+      return;
+    }
+    const list = this.pending(game);
+    if (!list.length) { if (this.doneText) game.startDialogue(this.doneText, this); return; }
+    game.parrotTurn = game.parrotTurn || {};
+    const i = (game.parrotTurn[this.colour] || 0) % list.length;
+    game.parrotTurn[this.colour] = i + 1;
+    game.startDialogue(list[i], this);
+  }
+}
+defineEntity('parrot', (x, y, o) => new Parrot(x, y, o));
 
 // --------------------------------------------------------------------------
 // A race (S155 side content): a `racer` who starts the clock and a

@@ -278,6 +278,51 @@ export const DIALOGUE = {
   fisher1After: 'The sea comes and goes right on time now. Funny... I\'d gotten used to the old one!',
   reefFisherAfter: 'The reef\'s been calmer lately. The fish are back where they belong!',
   salterElderAfter: 'Salt\'s winning again up at the pans. Not that I\'d call that good news. I don\'t call anything good news.',
+
+  // ---- the Parrots' Roost (S256) -----------------------------------------
+  // Four of Seasons' hint birds in the house in Palisade Row that nobody used
+  // to open. Each knows one kind of thing and, on each visit, tells the next
+  // one of it Link has not done yet, round and round (objects.js Parrot):
+  // GREEN the Pieces of Heart out in the world, BLUE who has lost something,
+  // RED the Coastwise Chain's next step, ORANGE how things work.
+  parrotHeartBluff: 'Squawk! A Piece of Heart sits in the Bluff Grotto. Its door is on West Bluff, just west of the village!',
+  parrotHeartReefHollow: 'Squawk! The Reef Hollow, a cave on the Sunken Reef, has a Piece of Heart on its seafloor. Go at LOW tide!',
+  parrotHeartShellFlats: 'Squawk! A Piece of Heart is lying right out in the open on Shell Flats. Go and pick it up!',
+  parrotHeartOuterCoral: 'Squawk! There\'s a Piece of Heart out on the Outer Coral, past the reef. The sea covers it at HIGH tide!',
+  parrotHeartRace: 'Squawk! The kid on South Bluff races people to Pip on the sandbar. Only at LOW tide, and don\'t stop running!',
+  parrotHeartDollars: 'Squawk! The beachcomber in Sandpiper Cottage wants five sand dollars from the dunes. Only LOW tide shows them!',
+  parrotHeartSteps: 'Squawk! The bog-keeper in Reedbank dares people across his pool in three conch calls. Talk to him at LOW tide!',
+  parrotHeartDive: 'Squawk! Dov at the Wrecked Hull lost five casks in the deep pool. Walk the seafloor and bring them up in one breath!',
+  parrotHeartSlackwater: 'Squawk! High on the Wind Shelf, up on the Kell, a sea cave hides in the cliff. Its mouth only shows at LOW tide!',
+  parrotHeartRootCellar: 'Squawk! In Rootwater, in the Drowned Wood, a rock face has a crack in it. Bomb it, and mind the tide inside!',
+  parrotHeartWitch: 'Squawk! Something\'s buried by the bog witch\'s hut in the Marsh. Fish for it with your Dredge Line!',
+  parrotHeartDrownedShore: 'Squawk! Something\'s buried on the Drowned Shore. Ring your Rod by the bell there, and listen!',
+  parrotHeartVault: 'Squawk! Under the Salt Pan Vault there\'s a lower vault, and a salt ghost at the bottom. Fight it at HIGH tide!',
+  parrotHeartEyrie: 'Squawk! A harpy roosts in the Gullwind Eyrie, up the north cliff of Kell Corner. Bring the Ferryman\'s Coin!',
+  parrotHeartChapel: 'Squawk! The Sunken Palace has a chapel behind a drowned wall. Pin its whirlpools with the Anchor, then swim over!',
+  parrotHeartThalassor: 'Squawk! Something big sleeps under the Sunken Palace\'s Throne Pool. Ride its whirlpool down at HIGH tide!',
+  parrotHeartsDone: 'Squawk! You\'ve found every Piece of Heart out in the world! Any others are down in the dungeons.',
+  parrotLedger: 'Squawk! The shopkeeper lost his ledger in a gale. It blew down onto the South Sands!',
+  parrotBogWater: 'Squawk! The mum in the house on the square wants the jar her husband left filling at Bog Head, in the Marsh!',
+  parrotKite: 'Squawk! Her boy\'s kite is stuck up a tree in Bluff Hollow. A good gust of wind would bring it down!',
+  parrotLetters: 'Squawk! At LOW tide, bottles wash up on the beaches with letters in them. Take each one to the person it\'s for!',
+  parrotBuoys: 'Squawk! A sailor in Sunken Cove plays tunes on the bell buoys. Ring them back to him with your Rod!',
+  parrotPool: 'Squawk! A Kelper at the Drowned Ring dares people to grow stakes on his floats before the clock runs out!',
+  parrotLamp: 'Squawk! The lighthouse keeper on the Drowned Shore lost three parts of his lamp to the sea. Help him!',
+  parrotErrandsDone: 'Squawk! Nobody\'s lost anything! Nobody wants anything! It\'s so quiet. I don\'t like it!',
+  parrotChainStart: 'Squawk! Ossa, the net-mender on Village Shore, has something she doesn\'t want. Go and ask her!',
+  // The Chain's live step, read off the placed traders (Parrot.chainHint).
+  parrotChainNext: (game, npc) => `Squawk! Somebody in ${npc.chainPlace(game)} would trade for your ${npc.chainItem(game)}!`,
+  parrotChainDone: 'Squawk! Ossa\'s chain is done, and the Maku Tree\'s got her rope. Everybody\'s happy!',
+  parrotTipSlide: 'Squawk! Walk into the corner of a wall and you\'ll slip round it. No need to line yourself up!',
+  parrotTipSigns: 'Squawk! A sign only reads from the front. Stand below it and face it!',
+  parrotTipSpin: 'Squawk! Hold the sword button and the blade stays out. Let go when it flashes and you\'ll spin!',
+  parrotTipShield: 'Squawk! Hold up your shield and some enemies bounce right off it!',
+  parrotTipThrow: 'Squawk! A pot or a rock thrown at an enemy hurts it!',
+  parrotTipWalls: 'Squawk! Once you can swim, a low wall is no wall at all at HIGH tide!',
+  parrotTipBlanks: 'Squawk! Blank charms come up when you dredge the seafloor. The scrimshander in the square carves them!',
+  parrotTipMaku: 'Squawk! Lost? The Maku Tree always knows where you should go next!',
+  parrotTipLow: 'Squawk! The sea leaves things behind at LOW tide. Walk the wet sand and look!',
 };
 
 const CUTSCENES = {

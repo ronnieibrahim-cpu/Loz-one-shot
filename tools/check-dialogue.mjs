@@ -70,6 +70,12 @@ for (const m of MAPS.values()) {
       for (const id of opts.next || []) note(id, 'next[]');
       for (const h of opts.hints || []) { note(h.say, 'hints[].say'); note(h.then, 'hints[].then'); }
       note(opts.rope, 'rope');
+      // The Parrots' Roost (S256): every line a parrot can say.
+      for (const h of opts.hearts || []) note(h.say, 'hearts[].say');
+      for (const h of opts.errands || []) note(h.say, 'errands[].say');
+      for (const id of opts.tips || []) note(id, 'tips[]');
+      if (opts.chain) for (const f of ['start', 'next', 'done']) note(opts.chain[f], 'chain.' + f);
+      note(opts.done, 'done');
       for (const d of opts.deals || []) {
         for (const f of DEAL_ID_FIELDS) note(d[f], `deals[].${f}`);
       }
