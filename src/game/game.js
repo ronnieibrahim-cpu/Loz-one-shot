@@ -216,9 +216,17 @@ export class Game {
     // your pocket rather than restoring a frozen patch you cannot see the
     // reason for.
     this.tide.clearOverrides();
-    this.tide.level = p.tide;
+    // A LOADED GAME STARTS WHERE A DEATH WOULD (S256). Seasons' initializeGame
+    // (code/bank1.s) puts Link at wDeathRespawnBuffer, the point his last
+    // doorway or entrance set — a dungeon's mouth, a house's door — and never
+    // where he stood when he saved; ours put him back on the very pixel. That
+    // was the one way to make a file that cannot be played on: save inside a
+    // pocket a one-way ledge drops into, or on a floor the sea has to be
+    // somewhere else to leave, and every load came back to it. The sea comes
+    // back as it stood at the point, as it does after a death (`respawn`).
+    const s = p.respawn || p.pos;
+    this.tide.level = (s === p.respawn && s.tide != null) ? s.tide : p.tide;
     this.tide.setToggle(p.toggle | 0);
-    const s = p.pos;
     this.player = new Player(s.px, s.py);
     this.player.dir = s.dir || 'down';
     this.mode = 'play';
