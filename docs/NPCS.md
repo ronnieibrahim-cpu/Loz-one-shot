@@ -22,6 +22,10 @@ character's look is a choice of cast, not a hunt for unclaimed blobs.
   (`objects.js` Parrot, `tools/check-parrots.mjs`).
 - **The Maku Tree** says where to go next on every visit with nothing to hand
   over (`hints` on her placement; `check-dialogue` proves 13 states).
+- **The yards** (S256): Tidewatch's Gardens have a gardener (Seasons' bent
+  old man, INTERAC_FICKLE_OLD_MAN) who, once Link carries Reefseeds, says the
+  grass gives them up; Sandpiper Row has a net-mender (INTERAC_FICKLE_MAN)
+  who points down the lane to Pale Strand's bush stair.
 - **The business scrubs** (`scrub`, `objects.js` Scrub): Seasons'
   INTERAC_BUSINESS_SCRUB, a merchant under a bush in a cave. Hidden he is
   only the bush (the cave tileset's own `cvBush`, drawn as a sprite, as

@@ -2755,6 +2755,10 @@ export const ROUTE = [
   ['hold', ['up'], 20],
   ['tap', 'a', 60],
   ['wait', 60],
+  // Back to the door before going through it: a tektite's hit while the
+  // key turns can shove Link a tile aside (S256, after the head probe moved
+  // the fight's timing), and a blind hold walks him into the wall beside it.
+  ['goto', 7, 1, 1500],
   ['hold', ['up'], 60],
 
   // ---------------------------------------------------------------- d5 1,4,2

@@ -140,6 +140,47 @@ inside terrain, no stuck mode — the engine is robust.
   sea-plant green; flags, `underArt` and the `cut` transform unchanged, so
   check-reefseed proves the same room. docs/briefs/s256/snarl-whelk-before-after.png.
 
+### Then the human: "Push to main. Implement anything else you might be on the fence with"
+- REEFSEEDS DROP (objects.js DROP_TABLES; test.mjs proves it). Each table's
+  `null` weight gave a slice to `seeds5` placed right after it (common 6,
+  good 4, rich 3), so the total and every other slice's place on the roll
+  are unchanged: only rolls that dropped nothing can drop seeds, and before
+  the Reefseed (CAPACITY_FOR.seeds5 -> maxReefseeds) they still drop nothing.
+  A pickup's pop draws nothing from the random stream. Playthrough 49/49.
+- LINK'S HEAD — TRIED AND BACKED OUT. Seasons' calculateAdjacentWallsBitset
+  @overworldOffsets (cumulative from Link's middle: up (-3,-3),(-3,+2); down
+  (+7,-3),(+7,+2); left (0,-5),(+5,-5); right (0,+4),(+5,+4)) asks 3 px above
+  our feet box going UP, so ours lets his head sink 8 px into a wall above
+  where Seasons stops at 5. A head box for upward moves only (UP_HB {x:3,
+  y:5,w:10,h:10} in moveEntity's y pass, slideRoundCorner and facingWall
+  'up') matched it exactly (measured: 5 px) and every checker stayed green
+  once the head was let past the room's top edge (else every north doorway
+  stuck). But the 3 px moved the robot's timing: a tektite knocked it off
+  d5 1,4,3's door (route fixed: a goto before the hold), then in d6 0,5,3 a
+  travel across the ice fell short and a dredge walk fell into the pit seven
+  times and died. Re-tuning the late route for a 3 px look was not worth it.
+  The route fix (goto 7,1 before going through d5 1,4,3's north door) stays.
+- KNOCKBACK SLIDES ROUND A CORNER when the shove is straight (player.js
+  hurt step -> slideRoundCorner): Seasons' knockback state calls
+  specialObjectUpdatePositionGivenVelocity with SPEED_140 and the knockback
+  angle, @tileEdgeAdjust included (link.s). A slanted shove already slides
+  on its free axis. Not modelled: Seasons quantises the knockback angle to 32
+  directions, so its "straight" covers +-5.6 degrees; ours only exact.
+- THE EMPTY YARDS. The Gardens (0,6,8): the gardener, INTERAC_FICKLE_OLD_MAN
+  ($80, spr_mrsruul_villagers base $1a, palette 0), at 5,3 — `gardenerWeeds`,
+  and from 5 Essences `gardenerSeeds` (the grass gives seeds now). Sandpiper
+  Row (0,13,8): the net-mender, INTERAC_FICKLE_MAN ($37, gardener sheet base
+  $1c), at 8,3 — `netmanStrand`, pointing at Pale Strand's bush stair (the
+  Driftwood Cellar and its scrub). Both rip-npcs.py STANDERS, two frames on
+  interactionAnimation51d5f ($10 = STANDER_SWAY_HOLD). East Lawn (0,8,8)
+  stays open lawn on purpose: nothing there wanted saying.
+- NOT DONE, ON PURPOSE: block clusters and statues in dungeon rooms. Only 20
+  rooms have no puzzle, enemy or boss, and they (the six mouths above all)
+  are already composed — matching urns, pots, a central pool. In Seasons
+  blocks and statues are the room's DESIGN (they shape where you walk and
+  fight), which is Goal 2's, to be authored room by room after the human's
+  play notes, not scattered by a script.
+
 ### Found, not changed (for the human)
 - DUNGEON ROOMS WERE SPARSE next to Seasons'. Offered, then DONE as a look
   change only (below, "after automate it all"); block clusters, inner wall
