@@ -4,7 +4,10 @@ Branch claude/laughing-shannon-nlmwtd, off main at 0496e8f. The human asked
 for a high-level adversarial review (bugs, engine and item fidelity, dungeon
 and puzzle quality, art, NPCs with purpose, side quests, completability) and
 went to bed: "continue until done and push changes to live". Art-direction
-calls were made here and are listed for them to overrule (choices page below).
+calls were made here and are listed for them to overrule. The page they
+were left to read: https://claude.ai/artifact/65vCPQQYhJX3DDyF3KqPML
+("Oracle of Tides — overnight review": every change with its picture, and a
+keep-or-undo reply template).
 
 ### Baseline
 All 69 checkers and check-playthrough (49/49, THE END) green before anything

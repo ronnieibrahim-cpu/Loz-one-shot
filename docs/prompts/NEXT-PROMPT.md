@@ -5,7 +5,8 @@
   and assets; check-keys and check-parrots are new in the table).
 - docs/NEXT-SESSION.md S256 and S255.
 - docs/prompts/STATE.md (the rotation) and QUEUE.md stub (i).
-- docs/briefs/s256/ — the pictures the human was shown.
+- docs/briefs/s256/ — the pictures the human was shown, and the page they
+  were left: https://claude.ai/artifact/65vCPQQYhJX3DDyF3KqPML
 
 ## Why this, now
 - S256 was the human's whole-project review, done while they slept: the corner
