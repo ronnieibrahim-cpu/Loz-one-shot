@@ -612,6 +612,28 @@ PICKS = [
     ('kShutE',   2068, 2619, 'shutter in an east wall, teeth into the room'),
     ('kBossN',   2227, 1628, 'boss door in a north wall'),
 
+    # ---- THE DUNGEON CARPETS (S256) -----------------------------------------
+    #
+    # Every Seasons dungeon tileset keeps its floor at metatile $a0 and its
+    # decorative floors at $a1-$a5, and among them is a coloured diamond: the
+    # carpet Capcom lays down a hall, round a statue or in a room's corners.
+    # Each kit already has its source's floor (`.`) and a second floor (`,`)
+    # — but `,` is also what a tide basin draws while it is damp (Room.
+    # floorSubFor), so it cannot be decoration without reading as water to
+    # come. The carpet is a THIRD floor, `:`, picked so it does not read as
+    # water: never a blue beside blue water. Same flags as the floor (none),
+    # which validate.mjs's SHARED pairs assert.
+    meta('gFloorDeco', 0xa2, 'the olive diamond carpet, the Sword & Shield Maze (ice)', 'mazeIce'),
+    meta('cFloorDeco', 0xa5, 'the gold diamond carpet, Explorer\'s Crypt', 'cryptMeta'),
+    meta('bFloorDeco', 0xa2, 'the purple diamond carpet, the Poison Moth\'s Lair', 'mothMeta'),
+    meta('xFloorDeco', 0xa3, 'the brown diamond carpet, the Dancing Dragon Dungeon', 'dragonMeta'),
+    meta('rFloorDeco', 0xa3, 'the red diamond carpet, the Ancient Ruins', 'ruinsMeta'),
+    meta('kFloorDeco', 0xa3, 'the red and gold cross carpet, the Sword & Shield Maze (fire)', 'mazeFire'),
+    meta('holdFloorDeco', 0xa2, 'the olive diamond carpet, the Sword & Shield Maze (ice)', 'mazeIce'),
+    meta('hFloorDeco', 0xa3, 'the orange diamond carpet, the Hero\'s Cave', 'heros'),
+    meta('nFloorDeco', 0xa2, 'the orange diamond carpet, Snake\'s Remains', 'snakes'),
+    meta('uFloorDeco', 0xa3, 'the olive cross carpet, Mermaid\'s Cave', 'mermaid'),
+
     # ---- THE THREE OPTIONAL DUNGEONS' KITS (S160) --------------------------
     #
     # Read out of the cartridge's tilesets rather than off a sheet: every

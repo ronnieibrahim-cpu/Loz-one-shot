@@ -135,7 +135,7 @@ for (const [name, d] of TILES) {
 // walk-dungeons would report it as a stranded room in a dungeon nobody edited.
 {
   const THEMES = ['Grotto', 'Coral', 'Bog', 'Cistern', 'Wood', 'Salt', 'Palace', 'Abyss', 'Eyrie'];
-  const SHARED = [['dFloor', 'dFloor%'], ['dFloorCrack', 'dFloor%Alt'],
+  const SHARED = [['dFloor', 'dFloor%'], ['dFloorCrack', 'dFloor%Alt'], ['dFloor', 'dFloor%Deco'],
     ['dWall', 'dWall%'], ['dWallCracked', 'dWall%X'], ['dBlock', 'dBlock%'],
     ['dUrn', 'dUrn%']];
   for (const th of THEMES) {

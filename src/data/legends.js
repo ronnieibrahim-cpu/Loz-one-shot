@@ -311,7 +311,9 @@ export function installLegends() {
   // `p` is the theme's own pot, named after its floor (`dPotGrotto` stands
   // on `dFloorGrotto`); see the pot loop in tiles-core.js.
   const theme = (name, floor, alt, wall, cracked, block, urn) => registerLegend(name, {
-    '.': floor, ',': alt, '#': wall, 'X': cracked, '=': block, 'U': urn,
+    // `:` the carpet (S256): decoration only, a third floor, so `,` keeps
+    // meaning a tide basin's damp floor (Room.floorSubFor).
+    '.': floor, ',': alt, ':': floor + 'Deco', '#': wall, 'X': cracked, '=': block, 'U': urn,
     'p': floor.replace('dFloor', 'dPot'),
   }, 'dungeon');
 
