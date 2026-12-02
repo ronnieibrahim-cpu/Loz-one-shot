@@ -157,6 +157,9 @@ export const REQUIRED_SPRITES = {
     // The business scrub (S256), INTERAC_BUSINESS_SCRUB's oam frames 1-4:
     // up and swaying, and talking.
     'npc_scrub_up_0', 'npc_scrub_up_1', 'npc_scrub_talk_0', 'npc_scrub_talk_1',
+    // The yards' gardener and net-mender (S256), INTERAC_FICKLE_OLD_MAN and
+    // INTERAC_FICKLE_MAN in their own two-frame idles.
+    'npc_gardener_0', 'npc_gardener_1', 'npc_netman_0', 'npc_netman_1',
   ],
 
   // ---- pack: sprites-races.js ------------------------------------------

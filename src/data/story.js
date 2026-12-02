@@ -338,6 +338,11 @@ export const DIALOGUE = {
   scrubPoor: 'Hey! You don\'t have enough Rupees! No Rupees, no deal!',
   scrubFull: 'You can\'t carry any more than that! Come back when you\'ve used some up.',
   scrubThanks: 'Pleasure doing business! Don\'t go telling the shop about me!',
+
+  // The yards (S256): Tidewatch's gardener and Sandpiper Row's net-mender.
+  gardenerWeeds: 'Weeds, weeds, weeds! Cut all you like, youngster. They\'re back by morning, and they turn up a rupee now and then.',
+  gardenerSeeds: 'Those coral seeds of yours! Cut the grass and you\'ll find more. The sea sows them everywhere, you know.',
+  netmanStrand: 'Mending nets is slow work. You\'re young! Go down the lane to the beach and east to Pale Strand. Folk say one of the bushes there hides a stair.',
 };
 
 const CUTSCENES = {

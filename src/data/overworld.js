@@ -2982,6 +2982,14 @@ const rooms = {
       'TTTTTTTTTT',
     ],
     entities: [
+      // THE GARDENER (S256): Seasons' bent old man (INTERAC_FICKLE_OLD_MAN),
+      // between his beds. Once the Reefseed is carried he says what the
+      // grass gives up now (objects.js DROP_TABLES).
+      ['npc', 5, 3, {
+        sprite: 'npc_gardener_0', frames: { down: ['npc_gardener_0', 'npc_gardener_1'] },
+        rate: STANDER_SWAY_HOLD, faceOnTalk: false,
+        dialogue: 'gardenerWeeds', after: 'gardenerSeeds', needEssences: 5,
+      }],
     ],
   },
   '0,6,9': {
@@ -3577,6 +3585,15 @@ const rooms = {
       'TTTTggTTTT',
     ],
     entities: [
+      // THE NET-MENDER (S256): Seasons' dark-haired man in green
+      // (INTERAC_FICKLE_MAN), in the yard by the east drying rack. He points
+      // down the lane to Pale Strand, where a bush hides the Driftwood
+      // Cellar's stair and its scrub (caves.js cave13).
+      ['npc', 8, 3, {
+        sprite: 'npc_netman_0', frames: { down: ['npc_netman_0', 'npc_netman_1'] },
+        rate: STANDER_SWAY_HOLD, faceOnTalk: false,
+        dialogue: 'netmanStrand',
+      }],
     ],
   },
   '0,13,9': {

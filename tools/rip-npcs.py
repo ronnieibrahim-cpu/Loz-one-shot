@@ -242,6 +242,13 @@ STANDERS = {
     'parrot_blue': (0x2a, 'spr_goron_parrot.png', 1),
     'parrot_red': (0x2a, 'spr_goron_parrot.png', 2),
     'parrot_orange': (0x2a, 'spr_goron_parrot.png', 3),
+    # THE EMPTY YARDS (S256, the human's "anything you're on the fence with"):
+    # $80 INTERAC_FICKLE_OLD_MAN: gfx $37 base $1a, palette 0 — the bent old
+    # man in green. The gardener in Tidewatch's Gardens.
+    'gardener': (0x80, 'spr_mrsruul_villagers.png'),
+    # $37 INTERAC_FICKLE_MAN: gfx $35 base $1c, palette 0 — the dark-haired
+    # man in green. The net-mender on Sandpiper Row.
+    'netman': (0x37, 'spr_oldshopkeeper_gardener_villager.png'),
 }
 
 
@@ -344,7 +351,10 @@ def main():
         "// and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in",
         "// spr_goron_parrot, subids 0-3, one palette each; and the business",
         "// scrub (npc_scrub_up_*, npc_scrub_talk_*), INTERAC_BUSINESS_SCRUB's",
-        "// oam frames 1-4 in spr_hostilescrub, its own base and palette.",
+        "// oam frames 1-4 in spr_hostilescrub, its own base and palette; and the",
+        "// gardener and the net-mender (npc_gardener_*, npc_netman_*),",
+        "// INTERAC_FICKLE_OLD_MAN and INTERAC_FICKLE_MAN, each in its own default",
+        "// animation.",
     ])
     emit_module('src/data/sprites-npcs.js', header, art, pals,
                 'NPC_ART', 'installNpcSprites', 'npc')
