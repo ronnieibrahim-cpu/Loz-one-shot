@@ -1380,23 +1380,42 @@ const main = async () => {
 
   // Nothing drops what Link cannot carry (S167, Seasons' checkItemDropAvailable):
   // no bombs before the bag, no Bottled Tide charges before the bottle.
+  // Reefseeds too (S256), from grass and pots (`common`) as from enemies.
   const drops = await G(() => {
     const g = window.__game, p = g.progress;
-    const keep = [p.maxBombs, p.maxBottles];
-    p.maxBombs = 0; p.maxBottles = 0;
+    const keep = [p.maxBombs, p.maxBottles, p.maxReefseeds];
+    p.maxBombs = 0; p.maxBottles = 0; p.maxReefseeds = 0;
     const seen = new Set();
-    for (let i = 0; i < 400; i++) { const e = g.rollDrop(0, 0, 'good'); if (e) { seen.add(e.kind); e.dead = true; } }
-    p.maxBombs = 10; p.maxBottles = 1;
+    for (const t of ['good', 'common']) for (let i = 0; i < 400; i++) { const e = g.rollDrop(0, 0, t); if (e) { seen.add(e.kind); e.dead = true; } }
+    p.maxBombs = 10; p.maxBottles = 1; p.maxReefseeds = 8;
     const seen2 = new Set();
-    for (let i = 0; i < 400; i++) { const e = g.rollDrop(0, 0, 'good'); if (e) { seen2.add(e.kind); e.dead = true; } }
-    [p.maxBombs, p.maxBottles] = keep;
+    for (const t of ['good', 'common']) for (let i = 0; i < 400; i++) { const e = g.rollDrop(0, 0, t); if (e) { seen2.add(e.kind); e.dead = true; } }
+    [p.maxBombs, p.maxBottles, p.maxReefseeds] = keep;
     g.pendingAdd.length = 0;
     return { without: [...seen], with: [...seen2] };
   });
-  check('no bomb or bottle drops before the bag and the bottle',
-    !drops.without.includes('bomb4') && !drops.without.includes('bottle'), JSON.stringify(drops.without));
-  check('bombs and bottles drop once they can be carried',
-    drops.with.includes('bomb4') && drops.with.includes('bottle'), JSON.stringify(drops.with));
+  check('no bomb, bottle or Reefseed drops before the bag, the bottle and the seed',
+    !drops.without.includes('bomb4') && !drops.without.includes('bottle') && !drops.without.includes('seeds5'), JSON.stringify(drops.without));
+  check('bombs, bottles and Reefseeds drop once they can be carried',
+    drops.with.includes('bomb4') && drops.with.includes('bottle') && drops.with.includes('seeds5'), JSON.stringify(drops.with));
+  // The seed slice came out of each table's "nothing", right after it, so
+  // every roll that dropped something before still drops the same thing.
+  const { DROP_TABLES } = await import('../src/game/objects.js');
+  const was = { common: [[40, null], [26, 'rupee1'], [16, 'heart'], [10, 'rupee5'], [8, 'bomb4']],
+    good: [[14, null], [24, 'rupee5'], [24, 'heart'], [18, 'rupee1'], [12, 'bomb4'], [4, 'bottle'], [4, 'blank']],
+    rich: [[6, null], [26, 'rupee20'], [28, 'heart'], [18, 'rupee5'], [10, 'fairy'], [6, 'bottle'], [6, 'blank']] };
+  const pick = (t, r) => { let x = r; for (const [w, k] of t) { x -= w; if (x <= 0) return k; } return null; };
+  const moved = [];
+  for (const [name, old] of Object.entries(was)) {
+    const now = DROP_TABLES[name];
+    const tot = (t) => t.reduce((a, [w]) => a + w, 0);
+    if (tot(now) !== tot(old)) { moved.push(name + ' total'); continue; }
+    for (let r = 0.25; r < tot(old); r += 0.5) {
+      const a = pick(old, r), b = pick(now, r);
+      if (a !== b && !(a === null && b === 'seeds5')) { moved.push(`${name} at ${r}: ${a} -> ${b}`); break; }
+    }
+  }
+  check('the seed slice only replaces rolls that dropped nothing (S256)', moved.length === 0, moved.join('; '));
 
   console.log('\n--- load a save ---');
   const ok = await G(() => {

@@ -2377,10 +2377,10 @@ Rupees, or are already full.
 | `cave13/0,0,0` Driftwood Cellar | A stair under a bush on Pale Strand, `overworld/0,14,9`: cut the bush | 10 Bombs (the shop's late stack is 40) | 30 |
 | `cave4/0,0,0` Palace Porch | As above, behind the vanes | 1 Bottled Tide (the shop's is 40) | 30 |
 
-Reefseeds otherwise come only from the five seed patches inside the Drowned
-Wood Shrine, each taken once for good; nothing drops them. Run low and the
-Stump Cellar is where you buy more (the Parrots' Roost's orange parrot says
-so too).
+Once you own the Reefseed, seeds also drop from grass, pots and enemies, and
+five seed patches inside the Drowned Wood Shrine hold three each (taken once
+for good). Run low and the Stump Cellar is where you buy more (the Parrots'
+Roost's orange parrot says so too).
 
 The **Chandler's Eye** charm (`chandlersEye`, LOW case) takes a quarter off every
 one of those prices, including the scrimshander's 60 and the scrubs'.
