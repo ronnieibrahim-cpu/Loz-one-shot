@@ -221,7 +221,16 @@ export class Player extends Entity {
       // is whole subpixels and never changes, so nothing rounds on the way.
       if (this.knockTime > 0) {
         this.knockTime--;
-        moveEntity(game, this, this.knockX, this.knockY);
+        const kx = this.knockX, ky = this.knockY;
+        const res = moveEntity(game, this, kx, ky);
+        // A STRAIGHT SHOVE SLIDES ROUND A CORNER (S256), as a walk does:
+        // Seasons moves a knocked-back Link through the same
+        // specialObjectUpdatePositionGivenVelocity, @tileEdgeAdjust and all
+        // (link.s, the knockback state). A slanted one already slides along
+        // a wall on its free axis.
+        if (!(kx && ky) && ((res.hitX && kx) || (res.hitY && ky))) {
+          slideRoundCorner(game, this, Math.sign(kx), Math.sign(ky), Math.abs(kx || ky));
+        }
       }
       return;
     }

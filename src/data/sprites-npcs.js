@@ -27,7 +27,10 @@
 // and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in
 // spr_goron_parrot, subids 0-3, one palette each; and the business
 // scrub (npc_scrub_up_*, npc_scrub_talk_*), INTERAC_BUSINESS_SCRUB's
-// oam frames 1-4 in spr_hostilescrub, its own base and palette.
+// oam frames 1-4 in spr_hostilescrub, its own base and palette; and the
+// gardener and the net-mender (npc_gardener_*, npc_netman_*),
+// INTERAC_FICKLE_OLD_MAN and INTERAC_FICKLE_MAN, each in its own default
+// animation.
 
 import { sprites } from '../gfx/art.js';
 import { registerPalettes } from '../gfx/palettes.js';
@@ -171,6 +174,78 @@ export const NPC_ART = {
     .....3333333....
     ......30003.....
     .......333......` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_gardener_0: { pal: 'npc_gardener_0', art: `
+    .....333333.....
+    ....31000013....
+    ...3130030013...
+    ..310300300133..
+    ..3131100000003.
+    ..3300130000003.
+    ..331111330013..
+    ..31333301303...
+    ..310000013033..
+    ..3101101133333.
+    .303133113333003
+    .300333333313003
+    ..3333333313333.
+    .3001311113333..
+    .33001333300003.
+    ..3333333333333.` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_gardener_1: { pal: 'npc_gardener_1', art: `
+    .....333333.....
+    ....31000013....
+    ...3100300313...
+    ..331003003013..
+    .3000000011313..
+    .3000000310033..
+    ..310033111133..
+    ...30310333313..
+    ..330310000013..
+    .3333311011013..
+    300333311331303.
+    300313333333003.
+    .3333133333333..
+    ..3333111131003.
+    .30000333310033.
+    .3333333333333..` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_netman_0: { pal: 'npc_netman_0', art: `
+    ....3333.3333...
+    ...33333333333..
+    ...33003003333..
+    ...33000003333..
+    ....30303033....
+    ...3303030333...
+    ..303000003003..
+    ..300000000003..
+    ..30000000003...
+    ...330330033....
+    ...3300003003...
+    ..30030033003...
+    ..30033333333...
+    ...3333333333...
+    ..300113310003..
+    ..333333333333..` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_netman_1: { pal: 'npc_netman_1', art: `
+    ...3333.3333....
+    ..33333333333...
+    ..33330030033...
+    ..33330000033...
+    ....33030303....
+    ...3330303033...
+    ..300300000303..
+    ..300000000003..
+    ...30000000003..
+    ....330033033...
+    ...3003000033...
+    ...30033003003..
+    ...33333333003..
+    ...3333333333...
+    ..300013311003..
+    ..333333333333..` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_parrot_blue_0: { pal: 'npc_parrot_blue_0', art: `
     .........33.....
@@ -1179,6 +1254,10 @@ export const NPC_ART_PALETTES = {
   npc_farore_book: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_fisher: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_fisher2: ['#ffd38c', '#10aa42', '#ff0829', '#000000'],
+  npc_gardener_0: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_gardener_1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_netman_0: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_netman_1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_parrot_blue_0: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
   npc_parrot_blue_1: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
   npc_parrot_green_0: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
