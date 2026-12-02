@@ -29914,11 +29914,19 @@ const PICKUPS = {
 // cleared. A new pickup must not quietly become a difficulty change — the
 // weight comes out of `null` and the small rupees instead. Both tables still
 // total 100.
+// REEFSEEDS DROP (S256), as Seasons' seeds drop from grass and enemies once
+// the satchel is owned (checkItemDropAvailable turns a seed roll into
+// nothing before then, which CAPACITY_FOR below does here). Each seed slice
+// was carved out of its table's `null` weight and sits right after it, so
+// the total and every other slice's place on the roll are unchanged: a roll
+// that dropped something still drops the same thing, and only a roll that
+// dropped nothing can now drop seeds. Before the Reefseed those rolls still
+// drop nothing, so the whole game up to the Shrine plays exactly as before.
 const DROP_TABLES = {
   none: [],
-  common: [[40, null], [26, 'rupee1'], [16, 'heart'], [10, 'rupee5'], [8, 'bomb4']],
-  good: [[14, null], [24, 'rupee5'], [24, 'heart'], [18, 'rupee1'], [12, 'bomb4'], [4, 'bottle'], [4, 'blank']],
-  rich: [[6, null], [26, 'rupee20'], [28, 'heart'], [18, 'rupee5'], [10, 'fairy'], [6, 'bottle'], [6, 'blank']],
+  common: [[34, null], [6, 'seeds5'], [26, 'rupee1'], [16, 'heart'], [10, 'rupee5'], [8, 'bomb4']],
+  good: [[10, null], [4, 'seeds5'], [24, 'rupee5'], [24, 'heart'], [18, 'rupee1'], [12, 'bomb4'], [4, 'bottle'], [4, 'blank']],
+  rich: [[3, null], [3, 'seeds5'], [26, 'rupee20'], [28, 'heart'], [18, 'rupee5'], [10, 'fairy'], [6, 'bottle'], [6, 'blank']],
   hearts: [[30, null], [70, 'heart']],
   // What the Dredge Line brings up off the seafloor. Blanks are COMMON here
   // and rare everywhere else, which is what makes dredging the way you supply
@@ -31208,6 +31216,7 @@ const CAPACITY_FOR = {
   bomb4: { field: 'maxBombs', deny: 'but you\'ve got nothing to carry them in! Come back with a bag.' },
   bomb10: { field: 'maxBombs', deny: 'but you\'ve got nothing to carry them in! Come back with a bag.' },
   bottle: { field: 'maxBottles', deny: 'but you\'ve got nowhere to put it! Come back with a bottle.' },
+  seeds5: { field: 'maxReefseeds', deny: 'but you\'ve got nothing to throw them with! Come back with the Reefseed.' },
 };
 
 class ShopItem extends Entity {

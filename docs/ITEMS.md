@@ -248,12 +248,13 @@ whole reason it composes with the Conch instead of replacing it.
 | Combat | Wall off a charging enemy mid-charge, or grow one underneath a flier |
 | Puzzle | The delay: what it becomes depends on the tide two seconds from now, not the tide you threw it at |
 
-Seeds are carried like bombs — a counted consumable. They refill from the
-five seed patches in the Drowned Wood Shrine (three each, taken once for good)
-and from the business scrub in the Stump Cellar (S256), who sells ten for 20
-Rupees, as often as asked; nothing drops them. (This line used to say "from
-grass, pots and shops", and none of the three did: the whole game held one
-bagful and fifteen more, and a player who spent them was out for good.)
+Seeds are carried like bombs — a counted consumable. Once the Reefseed is
+owned they drop from grass, pots and enemies as Seasons' seeds do (S256: a
+slice of each drop table's "nothing", so no other drop moved), they lie in
+five seed patches in the Drowned Wood Shrine (three each, taken once for
+good), and the business scrub in the Stump Cellar sells ten for 20 Rupees.
+(This line used to say "from grass, pots and shops" when none of the three
+did: the whole game held one bagful and fifteen more.)
 
 - **Overworld use** — the Sunken Marsh ledges: a pillar grown at LOW is the step
   up onto a shelf that has no other approach.
