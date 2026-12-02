@@ -3656,7 +3656,10 @@ export function installCoreTiles() {
     // kelp in the Keep's own cold register instead. Flags, `underArt` and the
     // `cut` transform are `dSnarl`'s to the bit: a theme may change the look
     // and never the rules, so check-reefseed proves the identical room.
-    dSnarlAbyss: { art: ART.bush, pal: 'reef', flags: F.SOLID, underArt: 'dWaterD' },
+    // Since S256 Ages' seaweed, as the Shrine's snarl is (the human's S255
+    // pick, "Ages' seaweed in green"); the bush was the Shrine's old look.
+    dSnarlAbyss: { art: ART.kelp0, pal: 'reef', flags: F.SOLID, underArt: 'dWaterD',
+      anim: ['kelp0', 'kelp1', 'kelp2', 'kelp3'], animRate: SEAWEED_ANIM_RATE },
 
     // --- the Coral Spire --------------------------------------------------
     //
@@ -3669,7 +3672,11 @@ export function installCoreTiles() {
     // sits in the register of the room around it. Flags, `underArt` and the
     // `cut` transform are `dSnarl`'s to the bit: a theme may change the look
     // and never the rules, so check-reefseed proves the identical room.
-    dSnarlCoral: { art: ART.bush, pal: 'coral', flags: F.SOLID, underArt: 'dWaterD' },
+    // Since S256 Ages' seaweed too, in the sea-plant green `reef` rather than
+    // the Spire's pink: the human chose the snarl's look as seaweed in green
+    // (S255), and the pink bush in the Whelk Hollow read as a flower.
+    dSnarlCoral: { art: ART.kelp0, pal: 'reef', flags: F.SOLID, underArt: 'dWaterD',
+      anim: ['kelp0', 'kelp1', 'kelp2', 'kelp3'], animRate: SEAWEED_ANIM_RATE },
 
     // And the bar is not borrowed at all, the way the Keep's lintel is not.
     // The Shrine's `dSnag` is a drowned OAK over `dFloorWood`, so placing it

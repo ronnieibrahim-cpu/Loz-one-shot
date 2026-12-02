@@ -152,6 +152,20 @@ def cartridge_npc(interaction, gfx, subid=None):
     return out
 
 
+def cartridge_frames(interaction, gfx, frames, subid=None):
+    """[(rows, ramp)] for the named oam frames of an interaction, in its own
+    tile base and palette (S256: the business scrub's poses, which no single
+    animation shows all of)."""
+    from PIL import Image
+    _, b1, b2 = _interaction_data(interaction, subid)
+    anims = _lines('interactionAnimations.s')
+    ptrs = _dws(anims, 'interaction%02xOamDataPointers' % interaction)
+    io = _lines('interactionOamData.s')
+    im = Image.open(os.path.join(NPC_GFX, gfx))
+    pal = _sprite_palette((b2 >> 4) & 7)
+    return [_oam_cell(io, ptrs[k], b1, im, pal) for k in frames]
+
+
 def _sprite_palette(pi):
     """Standard sprite palette `pi`, as 8-bit RGB."""
     pl = _lines('paletteData.s')
@@ -282,6 +296,17 @@ def main():
     # TOWNSFOLK WHO STAND (S256), each a Seasons interaction's own default
     # animation, graphics, tile base and palette, the way Farore is cut: every
     # distinct oam frame of the idle becomes npc_<name>_<i>.
+    # THE BUSINESS SCRUB (S256): INTERAC_BUSINESS_SCRUB $ce, gfx $71
+    # (spr_hostilescrub), base $00, palette 5 (interactionData.s $ce: $71
+    # $00 $50). interactionceAnimations: 0 hidden (oam frame 0, no sprites:
+    # only his bush shows), 1 up ($28 frames of oam 1, then 2 and 1 by turns
+    # every $14), 2 talking (3 and 4 by turns every $10), 3 ducking ($14 of
+    # oam 1, then hidden). 2 and 4 are 1 and 3 with the tiles swapped and
+    # mirrored, which is how he sways.
+    for name, k in (('up_0', 1), ('up_1', 2), ('talk_0', 3), ('talk_1', 4)):
+        rows, ramp = cartridge_frames(0xce, 'spr_hostilescrub.png', [k])[0]
+        art['npc_scrub_' + name] = rows
+        pals['npc_scrub_' + name] = ramp
     for name, (interaction, gfx, *sub) in STANDERS.items():
         for i, (rows, ramp) in enumerate(cartridge_npc(interaction, gfx, sub[0] if sub else None)):
             art['npc_%s_%d' % (name, i)] = rows
@@ -317,7 +342,9 @@ def main():
         "// INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own",
         "// default animation, tile base and palette, the same way Farore is cut;",
         "// and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in",
-        "// spr_goron_parrot, subids 0-3, one palette each.",
+        "// spr_goron_parrot, subids 0-3, one palette each; and the business",
+        "// scrub (npc_scrub_up_*, npc_scrub_talk_*), INTERAC_BUSINESS_SCRUB's",
+        "// oam frames 1-4 in spr_hostilescrub, its own base and palette.",
     ])
     emit_module('src/data/sprites-npcs.js', header, art, pals,
                 'NPC_ART', 'installNpcSprites', 'npc')

@@ -2365,8 +2365,25 @@ inside both are the only explanation you get.
 | Bottled Tide | 40 | **Refused** until you own the case from `cave3/0,0,0` |
 | `ballastHeart` charm | 80 | One time only |
 
+**The business scrubs** (S256): three merchants who live under a bush in a
+cave, as Seasons' do. A bush growing in a cave is one of them: walk right up
+to it and he pops out, wearing it. Each sells one thing, and says no rather
+than take your money if you have nothing to carry it in, are short of
+Rupees, or are already full.
+
+| Where | Way in | Sells | Price |
+|---|---|---|---|
+| `cave8/0,0,0` Stump Cellar | The islet in Stump Pool, `overworld/0,7,5`: its mouth is above water at **LOW** only, along the sandbar | 10 Reefseeds — **the only place that sells them** | 20 |
+| `cave13/0,0,0` Driftwood Cellar | A stair under a bush on Pale Strand, `overworld/0,14,9`: cut the bush | 10 Bombs (the shop's late stack is 40) | 30 |
+| `cave4/0,0,0` Palace Porch | As above, behind the vanes | 1 Bottled Tide (the shop's is 40) | 30 |
+
+Reefseeds otherwise come only from the five seed patches inside the Drowned
+Wood Shrine, each taken once for good; nothing drops them. Run low and the
+Stump Cellar is where you buy more (the Parrots' Roost's orange parrot says
+so too).
+
 The **Chandler's Eye** charm (`chandlersEye`, LOW case) takes a quarter off every
-one of those prices, including the scrimshander's 60.
+one of those prices, including the scrimshander's 60 and the scrubs'.
 
 **Other interior rooms:** `houseHearth/0,0,0` (a small rupee pickup and two
 villagers), `houseSandpiper/0,0,0` (a small rupee pickup), `houseMaku/0,0,0` (the

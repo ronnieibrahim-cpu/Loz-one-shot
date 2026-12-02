@@ -186,6 +186,10 @@ for (const [name, d] of TILES) {
 // note that the art was looked at and rejected, with what was seen.
 {
   const UNUSED_ART = {
+    // S256: the business scrub's bush. Seasons draws it as a SPRITE copy of
+    // the cave's bush tile (businessScrub.s subid $80, objectMimicBgTile), so
+    // the Scrub entity draws it, riding on his head; no cave lays it as a tile.
+    cvBush: 'drawn by the business scrub (objects.js Scrub) as his bush, not laid as a tile',
     forgeWall: 'a horizontal run, and it does read as a barrel-vaulted top '
       + 'course over a floor — but "the top row of a room is a different tile" '
       + 'is a dungeon-wide authoring convention, not a tile, and no dungeon has '

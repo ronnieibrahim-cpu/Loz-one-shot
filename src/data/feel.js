@@ -1667,6 +1667,26 @@ export const FARORE_SWAY_HOLD = 16;
  *  interactionAnimation51d97 as Farore's sway, $10 frames a frame. */
 export const STANDER_SWAY_HOLD = 16;
 
+// THE BUSINESS SCRUB (S256): Seasons' INTERAC_BUSINESS_SCRUB, read off
+// businessScrub.s and interactionceAnimations (interactionAnimations.s).
+/** px — he pops up when |dx| + |dy| from Link is under this. derived:
+ *  objectCheckLinkWithinDistance with c = $20 (bank0.s), which takes |dy|
+ *  off c before it compares |dx|, so the reach is a diamond, not a square. */
+export const SCRUB_NOTICE = 32;
+/** f — the first up picture is held this long. derived: interactionAnimation
+ *  52762's `.db $28`. */
+export const SCRUB_RISE_FRAMES = 40;
+/** f — each picture of his sway while he is up, and of his duck under.
+ *  derived: interactionAnimation52765's and 5276d's `.db $14`. */
+export const SCRUB_SWAY_FRAMES = 20;
+/** f — each picture while he talks. derived: interactionAnimation52775's
+ *  `.db $10`. */
+export const SCRUB_TALK_FRAMES = 16;
+/** px — how far his bush rides up his head while he is up, and while he
+ *  talks. derived: @bushYOffsets `.db $f8` and `.db $f5`. */
+export const SCRUB_BUSH_UP = 8;
+export const SCRUB_BUSH_TALK = 11;
+
 /** f — how often a wandering NPC picks a new direction. guessed. */
 export const NPC_WANDER_PERIOD = 90;
 

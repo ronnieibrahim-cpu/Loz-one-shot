@@ -25,7 +25,9 @@
 // INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own
 // default animation, tile base and palette, the same way Farore is cut;
 // and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in
-// spr_goron_parrot, subids 0-3, one palette each.
+// spr_goron_parrot, subids 0-3, one palette each; and the business
+// scrub (npc_scrub_up_*, npc_scrub_talk_*), INTERAC_BUSINESS_SCRUB's
+// oam frames 1-4 in spr_hostilescrub, its own base and palette.
 
 import { sprites } from '../gfx/art.js';
 import { registerPalettes } from '../gfx/palettes.js';
@@ -313,6 +315,78 @@ export const NPC_ART = {
     ..31111333333333
     ...333303303....
     ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_talk_0: { pal: 'npc_scrub_talk_0', art: `
+    ................
+    ......33333.....
+    ....331111033...
+    ...30301103013..
+    ..3103300330113.
+    ..3100300300113.
+    .311100110011113
+    .311333311111113
+    .313100133111113
+    .313033031111133
+    .313033031113333
+    ..3310013333333.
+    ..333333333333..
+    .30001333310003.
+    3030301331030303
+    3333333333333333` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_talk_1: { pal: 'npc_scrub_talk_1', art: `
+    ................
+    .....33333......
+    ...330111133....
+    ..31030110303...
+    .3110330033013..
+    .3110030030013..
+    311110011001113.
+    311111113333113.
+    311111331001313.
+    331111130330313.
+    333311130330313.
+    .3333333100133..
+    ..333333333333..
+    .30001333310003.
+    3030301331030303
+    3333333333333333` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_up_0: { pal: 'npc_scrub_up_0', art: `
+    ................
+    ................
+    ................
+    ................
+    ...333..........
+    ..30013333......
+    ..3030131133....
+    ..30301110013...
+    ..303001300113..
+    .31000003001113.
+    .31100103001113.
+    .333331100333333
+    3300013113100033
+    3030301331030303
+    3133331331333313
+    .33333333333333.` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_up_1: { pal: 'npc_scrub_up_1', art: `
+    ................
+    ................
+    ................
+    ................
+    ..........333...
+    ......33331003..
+    ....3311310303..
+    ...31001110303..
+    ..311003100303..
+    .31110030000013.
+    .31110030100113.
+    333333001133333.
+    3300013113100033
+    3030301331030303
+    3133331331333313
+    .33333333333333.` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_seakid_0: { pal: 'npc_seakid_0', art: `
     ................
@@ -1113,6 +1187,10 @@ export const NPC_ART_PALETTES = {
   npc_parrot_orange_1: ['#ffd68c', '#ff7b08', '#ff7b08', '#000000'],
   npc_parrot_red_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
   npc_parrot_red_1: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
+  npc_scrub_talk_0: ['#ffb531', '#de0000', '#de0000', '#000000'],
+  npc_scrub_talk_1: ['#ffb531', '#de0000', '#de0000', '#000000'],
+  npc_scrub_up_0: ['#ffb531', '#de0000', '#de0000', '#000000'],
+  npc_scrub_up_1: ['#ffb531', '#de0000', '#de0000', '#000000'],
   npc_seakid_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
   npc_shopkeeper: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_villager: ['#ffd38c', '#ff0829', '#000000', '#000000'],

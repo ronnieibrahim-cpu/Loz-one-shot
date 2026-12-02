@@ -92,6 +92,50 @@ inside terrain, no stuck mode — the engine is robust.
   checkers and the playthrough (49/49) green. Pictures:
   docs/briefs/s256/dressing-before-d1.png, dressing-after-d1.png,
   dressing-after-d5.png beside dressing-seasons-source.png.
+- THE BUSINESS SCRUBS (a new NPC type, and a completability fix). Seasons'
+  INTERAC_BUSINESS_SCRUB, read off businessScrub.s: a merchant under a bush
+  in a cave. `['scrub', x, y, { sells, count, price, ask, need, decline,
+  poor, full, thanks }]` -> objects.js `Scrub` (extends NPC; SCRUB_STOCK:
+  seeds/bombs/bottle). Hidden he is only his bush — `cvBush`, metatile $20
+  (TILEINDEX_DUNGEON_BUSH) of the caves' tileset $31, keyed (KEY_BACKGROUND)
+  and drawn as a sprite as objectMimicBgTile does; validate.mjs UNUSED_ART
+  says why no tiledef draws it. Pops up when |dx| + |dy| < SCRUB_NOTICE (32,
+  objectCheckLinkWithinDistance $20 — a diamond: it takes |dy| off c before
+  comparing |dx|); anim 1 = oam frame 1 for SCRUB_RISE_FRAMES ($28) then 2/1
+  every SCRUB_SWAY_FRAMES ($14); talking anim 2 = 3/4 every
+  SCRUB_TALK_FRAMES ($10) on game.frame (the world freezes under a box);
+  Link gone, anim 3 = frame 1 for $14 then hidden; the bush rides
+  SCRUB_BUSH_UP 8 / SCRUB_BUSH_TALK 11 (@bushYOffsets $f8/$f5). The scrub
+  draws over his bush (queued first = lower OAM = on top). Solid 16x16 and
+  `tileLike` (objectMakeTileSolid; Link slides round him). Sale order as the
+  cartridge: no bag -> `need`, no question (ours; the cartridge never meets
+  it); No -> `decline`; short -> `poor` + deny; full -> `full`; else take
+  `game.shopPrice(price)`, add `count` (clamped), `gotAmmo` (SND_GETSEED),
+  `thanks`. Frames: rip-npcs.py `cartridge_frames(0xce, 'spr_hostilescrub
+  .png', [k])` -> npc_scrub_up_0/1, npc_scrub_talk_0/1 (palette 5: orange,
+  red, black). Placed: cave8 Stump Cellar (5,2) Reefseeds 10 for 20; cave13
+  Driftwood Cellar (7,2) bombs 10 for 30; cave4 Palace Porch (8,6) one
+  Bottled Tide for 30. NEW CHECKER tools/check-scrubs.mjs (65; red on `<=`
+  and on the full check removed). Picture: docs/briefs/s256/scrubs-three-caves.png.
+- THE REEFSEED SUPPLY WAS FINITE (found while placing the scrubs). Nothing
+  dropped seeds and nothing sold them (ITEMS.md said "grass, pots and
+  shops"); the five `seeds5` patches in D5 are placed pickups, which
+  `Pickup.collect` records in `secrets` for good. So the whole game held the
+  first bagful (8, or 16 with the buoy bag) plus fifteen, and a player who
+  spent them could not finish a seed room. The Stump Cellar's scrub (Drowned
+  Wood, reached at LOW along the sandbar, no seed needed) sells them as often
+  as asked; the Roost's orange parrot has a new tip naming it
+  (`parrotTipScrubs`), and check-parrots now counts each parrot's round from
+  its own list instead of 17/8/10. ITEMS.md and GUIDE.md corrected.
+- THE PORCH SCRUB'S PITCH: the Sunken Palace has no `noTide` or `tideForce`
+  room, so a Bottled Tide does nothing special there; his line says what a
+  bottle does instead ("moves the sea where the conch can't").
+- THE OTHER SNARLS ARE SEAWEED TOO. S255 gave only D5's `dSnarl` the human's
+  pick (Ages' seaweed in green); `dSnarlCoral` (the one in the Whelk Hollow,
+  d2 1,5,5) was a pink bush that read as a lotus, and `dSnarlAbyss` (placed
+  nowhere yet) a bush. Both are now the kelp animation in `reef`, the
+  sea-plant green; flags, `underArt` and the `cut` transform unchanged, so
+  check-reefseed proves the same room. docs/briefs/s256/snarl-whelk-before-after.png.
 
 ### Found, not changed (for the human)
 - DUNGEON ROOMS WERE SPARSE next to Seasons'. Offered, then DONE as a look

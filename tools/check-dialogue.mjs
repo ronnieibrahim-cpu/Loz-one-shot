@@ -48,7 +48,9 @@ installData();
 const ID_FIELDS = ['dialogue', 'waiting', 'after', 'blocked', 'sceneAfter', 'ask', 'busy', 'go', 'decline', 'win', 'lose',
   'noRod', 'turn', 'sour', 'winAgain', 'askBest', 'record', 'need',
   // the bog-keeper's sinking steps (S249)
-  'drain', 'splash', 'trick', 'over', 'fetch'];
+  'drain', 'splash', 'trick', 'over', 'fetch',
+  // the business scrubs (S256; `ask`, `decline` and `need` are above)
+  'poor', 'full', 'thanks'];
 const DEAL_ID_FIELDS = ['text', 'blocked', 'after'];
 
 const referenced = new Map();   // id -> [where, ...]

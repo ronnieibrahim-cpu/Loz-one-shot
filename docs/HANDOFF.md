@@ -447,6 +447,15 @@ BEFORE checking a file out for isolation, not after.**
 
 ## Hard-won lessons — do not rediscover these
 
+- **A consumable with no renewable source is a soft-lock in waiting (S256).**
+  Reefseeds came in one bagful plus five placed patches in D5, and a placed
+  pickup is recorded taken for good (`Pickup.collect` writes `secrets`), so
+  the world held a fixed number of seeds; nothing dropped them and nothing
+  sold them, while ITEMS.md said "grass, pots and shops". No checker could
+  see it: the robot spends exactly what its route needs. The Stump Cellar's
+  business scrub now sells them. For any counted item a puzzle needs, ask
+  where the NEXT one comes from once the placed ones are gone.
+
 - **A boss the real run wins can be a 1-in-13 fight (S251).** Gloomtide and
   Rootmaw were each alive at ONE swept entry wait. Sample every fight on
   the real run (route-prefix, PATCH the wait before the boss 0..144 by 12)

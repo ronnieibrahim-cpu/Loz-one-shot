@@ -22,6 +22,16 @@ character's look is a choice of cast, not a hunt for unclaimed blobs.
   (`objects.js` Parrot, `tools/check-parrots.mjs`).
 - **The Maku Tree** says where to go next on every visit with nothing to hand
   over (`hints` on her placement; `check-dialogue` proves 13 states).
+- **The business scrubs** (`scrub`, `objects.js` Scrub): Seasons'
+  INTERAC_BUSINESS_SCRUB, a merchant under a bush in a cave. Hidden he is
+  only the bush (the cave tileset's own `cvBush`, drawn as a sprite, as
+  objectMimicBgTile does); within 32 px (|dx| + |dy|) he pops up wearing it,
+  sways, and talks while he sells one thing, Yes or No. Three: Reefseeds in
+  the Stump Cellar (the only seller of them in the game — before S256 the
+  world held one bagful and fifteen more, for good), bombs in the Driftwood
+  Cellar, a Bottled Tide in the Palace Porch. Frames `rip-npcs.py`
+  `cartridge_frames`; timings feel.js SCRUB_*; proved by
+  `tools/check-scrubs.mjs`. The Roost's orange parrot points at the first.
 
 To cast another townsperson: render candidates with the interaction's own
 data (default animation, tile base, palette — `cartridge_npc`), add a
