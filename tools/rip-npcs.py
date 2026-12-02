@@ -193,6 +193,19 @@ WALKERS = {
 }
 WALK_FRAMES = {'u': (0, 1), 's': (2, 3), 'd': (4, 5)}
 
+# THE TOWNSFOLK WHO STAND (S256). Two children traders shared one hooded
+# figure off the races sheet; each is now a Seasons townsperson of its own,
+# cut by `cartridge_npc` from its interaction's default animation:
+#   name       INTERAC                      graphics (interactionData.s)
+STANDERS = {
+    # $2e INTERAC_FICKLE_GIRL: gfx $45 base $1c, palette 2 — the girl in red
+    # with her hair in bunches. Sennit, the Sandpiper Row kid.
+    'seakid': (0x2e, 'spr_talon_sunkencitygirl.png'),
+    # $8a INTERAC_FLOODED_HOUSE_GIRL: gfx $37 base $16, palette 1 — the
+    # dark-haired girl in blue. Wick, the child in the Drowned Wood.
+    'woodkid': (0x8a, 'spr_mrsruul_villagers.png'),
+}
+
 
 def cartridge_walkers():
     """{sprite name: (rows, ramp)}: npc_walk_<who>_<u|d|s><0|1>."""
@@ -242,6 +255,13 @@ def main():
     for name, (rows, ramp) in cartridge_walkers().items():
         art[name] = rows
         pals[name] = ramp
+    # TOWNSFOLK WHO STAND (S256), each a Seasons interaction's own default
+    # animation, graphics, tile base and palette, the way Farore is cut: every
+    # distinct oam frame of the idle becomes npc_<name>_<i>.
+    for name, (interaction, gfx) in STANDERS.items():
+        for i, (rows, ramp) in enumerate(cartridge_npc(interaction, gfx)):
+            art['npc_%s_%d' % (name, i)] = rows
+            pals['npc_%s_%d' % (name, i)] = ramp
     art = dict(sorted(art.items()))
     pals = {k: pals[k] for k in art}
 
@@ -267,6 +287,11 @@ def main():
         "// spr_zelda_1), each in its",
         "// interaction's tile base and palette, in the shared four-way walk of",
         '// interaction3eOamDataPointers, from the same disassembly.',
+        '//',
+        "// And the townsfolk who stand (npc_seakid_*, npc_woodkid_*, S256): two",
+        "// of Seasons' own people (INTERAC_FICKLE_GIRL in spr_talon_sunkencitygirl,",
+        "// INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own",
+        "// default animation, tile base and palette, the same way Farore is cut.",
     ])
     emit_module('src/data/sprites-npcs.js', header, art, pals,
                 'NPC_ART', 'installNpcSprites', 'npc')

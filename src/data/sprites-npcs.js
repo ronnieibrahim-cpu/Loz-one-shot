@@ -19,6 +19,11 @@
 // spr_zelda_1), each in its
 // interaction's tile base and palette, in the shared four-way walk of
 // interaction3eOamDataPointers, from the same disassembly.
+//
+// And the townsfolk who stand (npc_seakid_*, npc_woodkid_*, S256): two
+// of Seasons' own people (INTERAC_FICKLE_GIRL in spr_talon_sunkencitygirl,
+// INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own
+// default animation, tile base and palette, the same way Farore is cut.
 
 import { sprites } from '../gfx/art.js';
 import { registerPalettes } from '../gfx/palettes.js';
@@ -162,6 +167,24 @@ export const NPC_ART = {
     .....3333333....
     ......30003.....
     .......333......` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_seakid_0: { pal: 'npc_seakid_0', art: `
+    ................
+    ................
+    ....3333333.....
+    ...333033333....
+    ..33000003333...
+    ..30000000333...
+    ..303003003033..
+    3330300300003133
+    3331100110033333
+    33.300000033..33
+    ..3133333313....
+    ..30301103003...
+    ..33110013003...
+    ...3111111333...
+    ..3000111113....
+    ..3333333333....` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_shopkeeper: { pal: 'npc_shopkeeper', art: `
     ....2222222.....
@@ -865,6 +888,42 @@ export const NPC_ART = {
     .31111111111133.
     .33333333333333.` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_woodkid_0: { pal: 'npc_woodkid_0', art: `
+    .....333333.....
+    ....33333333....
+    ...3333333333...
+    ...3333303333...
+    ...3333303333...
+    ..303333033303..
+    ..3030300303033.
+    .313003003003133
+    3331300000031333
+    3333330000333333
+    333303333330333.
+    .3303011103003..
+    ..303100013003..
+    ..331111111333..
+    ...3000011113...
+    ...3333333333...` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_woodkid_1: { pal: 'npc_woodkid_1', art: `
+    .....333333.....
+    ....33333333....
+    ...3333333333...
+    ...3333033333...
+    ...3333033333...
+    ..303330333303..
+    .3303030030303..
+    331300300300313.
+    3331300000031333
+    3333330000333333
+    .333033333303333
+    ..3003011103033.
+    ..300310001303..
+    ..333111111133..
+    ...3111100003...
+    ...3333333333...` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_zelda: { pal: 'npc_zelda', art: `
     ......222222....
     ......211112....
@@ -900,6 +959,7 @@ export const NPC_ART_PALETTES = {
   npc_farore_book: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_fisher: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_fisher2: ['#ffd38c', '#10aa42', '#ff0829', '#000000'],
+  npc_seakid_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
   npc_shopkeeper: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_villager: ['#ffd38c', '#ff0829', '#000000', '#000000'],
   npc_villager2: ['#ffd38c', '#ff0829', '#000000', '#000000'],
@@ -939,6 +999,8 @@ export const NPC_ART_PALETTES = {
   npc_walk_oldman_s1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_walk_oldman_u0: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
   npc_walk_oldman_u1: ['#ffd68c', '#10ad42', '#10ad42', '#000000'],
+  npc_woodkid_0: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
+  npc_woodkid_1: ['#ffd68c', '#1884ff', '#1884ff', '#000000'],
   npc_zelda: ['#ffd38c', '#ff0829', '#000000', '#000000'],
 };
 

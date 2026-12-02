@@ -1661,6 +1661,12 @@ export const BOSS_MUSIC_RESUME_FRAMES = 220;
  *  oracles-disasm), holds each oam frame $10 frames. */
 export const FARORE_SWAY_HOLD = 16;
 
+/** f — how long a standing townsperson cut from Seasons (rip-npcs.py
+ *  STANDERS, S256) holds each frame of a two-frame idle. derived:
+ *  INTERAC_FLOODED_HOUSE_GIRL's default animation 4 is the same
+ *  interactionAnimation51d97 as Farore's sway, $10 frames a frame. */
+export const STANDER_SWAY_HOLD = 16;
+
 /** f — how often a wandering NPC picks a new direction. guessed. */
 export const NPC_WANDER_PERIOD = 90;
 

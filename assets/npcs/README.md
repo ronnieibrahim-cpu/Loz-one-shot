@@ -23,3 +23,4 @@ and standard sprite palette 0 (the tables are read from
 The walkers all use the four-way walk Seasons' townsfolk share,
 `interaction3eOamDataPointers` (two frames each up, right, down, left, each held
 $10), read from `assets/effects/oracles-disasm/seasons/`; `rip-npcs.py` WALKERS.
+| `spr_talon_sunkencitygirl.png`, `spr_mrsruul_villagers.png` | `gfx_compressible/seasons/` | the townsfolk who stand (S256): Sennit as INTERAC_FICKLE_GIRL ($2e, gfx $45, base $1c, palette 2) and Wick as INTERAC_FLOODED_HOUSE_GIRL ($8a, gfx $37, base $16, palette 1), each in its own default animation (`rip-npcs.py` STANDERS) |

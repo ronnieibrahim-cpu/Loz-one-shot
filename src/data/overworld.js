@@ -31,7 +31,7 @@
 // gated nothing, because the Cliffs back door reaches the same screens.
 
 import { registerMap } from '../world/maps.js';
-import { FARORE_SWAY_HOLD } from './feel.js';
+import { FARORE_SWAY_HOLD, STANDER_SWAY_HOLD } from './feel.js';
 import { SAND_DOLLAR_FLAGS, LETTER_DONE_FLAGS } from './errands.js';
 
 export const OVERWORLD_W = 17;
@@ -1461,7 +1461,10 @@ const rooms = {
       // Coastwise Chain, link 8.
       ['wisp', 4, 3],
       ['trader', 2, 2, {
-        sprite: 'npc_hood_blue', waiting: 'woodChild', after: 'wickAfter',
+        // Wick (S256): Seasons' dark-haired girl in blue, swaying, front only.
+        sprite: 'npc_woodkid_0', frames: { down: ['npc_woodkid_0', 'npc_woodkid_1'] },
+        rate: STANDER_SWAY_HOLD, faceOnTalk: false,
+        waiting: 'woodChild', after: 'wickAfter',
         deals: [{ stage: 8, wants: 'pearl', gives: 'cup', text: 'wickTrade' }],
       }],
     ],
@@ -2334,7 +2337,7 @@ const rooms = {
     ],
     entities: [
       ['sign', 5, 1, { text: 'SANDPIPER ROW\nTwo houses, one boat, no harbour.' }],
-      ['npc', 5, 5, { walk: 'boy', wander: true, dialogue: 'fisher1', after: 'fisher1After', needEssences: 2,
+      ['npc', 5, 5, { walk: 'hunter', wander: true, dialogue: 'fisher1', after: 'fisher1After', needEssences: 2,
         // The Coral Key, once the first Essence is in (S154).
         beat: { scene: 'coralKey', need: 1, flag: 'keyD2' } }],
     ],
@@ -3752,7 +3755,9 @@ const rooms = {
     ],
     entities: [
       ['trader', 7, 3, {
-        sprite: 'npc_hood_blue', waiting: 'sandpiperKid', after: 'sennitAfter',
+        // Sennit (S256): Seasons' girl in red with her hair in bunches.
+        sprite: 'npc_seakid_0', faceOnTalk: false,
+        waiting: 'sandpiperKid', after: 'sennitAfter',
         deals: [{ stage: 6, wants: 'lead', gives: 'whelk', text: 'sennitTrade' }],
       }],
     ],
@@ -3884,7 +3889,18 @@ function installHouses() {
           // from the clearing, and draws her face up on the bark.
           ['makuTree', 4, 3, {
             sprite: null, face: 'maku_face', faceAt: [48, 0],
-            waiting: 'makuWait', after: 'makuAfter',
+            // WHERE NEXT (S256), in place of a standing line: with n Essences
+            // she says hints[n].say until hints[n].flag is set, then
+            // hints[n].then — who holds the next dungeon's key, then where its
+            // door is. At five and no Rod, `rope`. MakuTree.hintFor.
+            hints: [
+              { flag: 'gotConch', say: 'makuHint1', then: 'makuHint1b' },
+              { flag: 'keyD2', say: 'makuHint2', then: 'makuHint2b' },
+              { flag: 'keyD3', say: 'makuHint3', then: 'makuHint3b' },
+              { flag: 'keyD4', say: 'makuHint4', then: 'makuHint4b' },
+              { flag: 'keyD5', say: 'makuHint5', then: 'makuHint5b' },
+            ],
+            rope: 'makuHintRope',
             deals: [{
               stage: 12, wants: 'bellrope', item: 'rod', level: 1,
               text: 'makuTree', flag: 'gotRod',
@@ -4043,7 +4059,7 @@ function installHouses() {
           'CSSS[]SSSD',
         ],
         entities: [
-          ['npc', 4, 2, { sprite: 'npc_elder', dialogue: 'keeperLight', after: 'keeperAfter', afterFlag: 'lighthouseLit',
+          ['npc', 4, 2, { walk: 'mayor', dialogue: 'keeperLight', after: 'keeperAfter', afterFlag: 'lighthouseLit',
             errand: { need: ['foundLens', 'foundMirror', 'foundOil'], prize: null, flag: 'lampReady',
               ask: 'keeperAsk', partial: 'keeperPartial', thanks: 'keeperThanks' } }],
         ],

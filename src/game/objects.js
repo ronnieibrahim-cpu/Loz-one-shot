@@ -1635,6 +1635,8 @@ export class MakuTree extends Trader {
     this.sceneAfter = o.sceneAfter || null;
     this.face = o.face || null;
     this.faceAt = o.faceAt || [0, 0];
+    this.hints = o.hints || [];
+    this.rope = o.rope || null;
   }
 
   /**
@@ -1689,6 +1691,25 @@ export class MakuTree extends Trader {
     return this.spent(game);
   }
 
+  /**
+   * WHERE NEXT (S256): what she says when she has nothing to hand over. The
+   * dungeons are played in order, each behind its own key (keys.js), so the
+   * count of Essences names the next one: before its key, who to ask for it
+   * (Farore's word after the last Essence, said once by the conch); with it,
+   * where its door is (what the key's giver said). At five Essences and no
+   * Rod, the rope. Null when the road is open or the scene is owed, which
+   * keep their own lines.
+   */
+  hintFor(game) {
+    const p = game.progress;
+    if (!this.scene || (this.sceneFlag && flag(p, this.sceneFlag))) return null;
+    const n = p.essences.length;
+    if (n >= this.sceneNeed) return this.spent(game) ? null : this.rope;
+    const h = this.hints[n];
+    if (!h) return null;
+    return flag(p, h.flag) ? h.then : h.say;
+  }
+
   interact(game, player) {
     const p = game.progress;
     if (this.playBeat(game)) return;
@@ -1699,6 +1720,14 @@ export class MakuTree extends Trader {
     }
     if (this.sceneFlag && flag(p, this.sceneFlag) && this.sceneAfter) {
       game.startDialogue(this.sceneAfter, this);
+      return;
+    }
+    // Nothing to trade this visit: where to go next instead of the old
+    // standing line. A live deal (the rope in hand) is the trade's, below.
+    const hint = !this.liveDeal(game) && this.hintFor(game);
+    if (hint) {
+      if (this.faceOnTalk) this.dir = 'down';
+      game.startDialogue(hint, this);
       return;
     }
     super.interact(game, player);

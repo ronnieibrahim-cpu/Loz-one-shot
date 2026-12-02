@@ -57,14 +57,29 @@ export const DIALOGUE = {
   // the Tide Bell's own rope, once one Essence has woken her enough to work.
   // Master Sword after all five — the sixth is Nereth's own and there is no
   // coming back to her for it.
-  makuWait: 'Hoo... You\'re small, and the sea is big. Bring me an Essence of the Tide, and something that belonged to the old Bell.',
   makuBlocked: 'That\'s the Bell\'s own rope! But my roots are still asleep... Bring me one Essence of the Tide first.',
   makuTree: 'Hoo hoo! The Bell\'s own rope! Hold still... There! The Resonance Rod. Ring it, and every sunken bell will answer.',
-  makuAfter: 'Bring me five Essences, Link. Then I\'ll open the road to the Keep and go back to sleep.',
   // Said on every visit after the road is open. The tree has done its part and
   // says so; the seal on the Abyss Stair is already split by the time the
   // player walks back out to it.
   makuOpened: 'The road to the Keep is open. Hurry along! I\'m going back to sleep.',
+  // WHERE NEXT (S256). Seasons' Maku Tree tells Link where the next Essence
+  // waits every time he comes back to her; ours said "bring me five" for the
+  // whole middle of the game, and Farore's word after each Essence was said
+  // once and gone. She now repeats it: who to ask for the next key, and once
+  // he holds it, where its door is (MakuTree.hintFor). The `b` line of each
+  // pair is the one for when the key is already in his hand.
+  makuHint1: 'Hoo... Farore is waiting in her shrine on Tern Point, down the south shore. She has a piece of the Bell for you.',
+  makuHint1b: 'Hoo... The Tidewash Grotto is east, out on the Shallows. Sound your conch for LOW tide and walk the sandbar over.',
+  makuHint2: 'Hoo hoo! One Essence! The fisherman at Sandpiper Row knows the reef better than anyone. Go and see him.',
+  makuHint2b: 'The Coral Spire is out on the reef, north of Sandpiper Row, past the gap. The Coral Key opens it.',
+  makuHint3: 'The Bogwater Sanctum is locked. The old man in the village square was there when they locked it. Ask him!',
+  makuHint3b: 'The Sanctum is west, past the cracked cliff. You can walk the bog at LOW tide.',
+  makuHint4: 'The Cistern up on the Kell is locked too. The Salters got their water from it. Ask the Salter down by the village well.',
+  makuHint4b: 'The Cistern is up on the Kell. Go north through the Deep Cut, then west along the cliffs.',
+  makuHint5: 'The digger in the village square has been itching to dig for a week. Go and see him!',
+  makuHint5b: 'The Shrine is in the Drowned Wood. Take the wood road north of the village.',
+  makuHintRope: 'Five Essences, and my roots still can\'t feel the Bell! Bring me its rope. Ossa\'s chain of trades ends with it.',
 
 
   // ---- the Coastwise Chain -------------------------------------------------

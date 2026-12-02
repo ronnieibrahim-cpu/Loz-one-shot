@@ -68,6 +68,8 @@ for (const m of MAPS.values()) {
       };
       for (const f of ID_FIELDS) note(opts[f], f);
       for (const id of opts.next || []) note(id, 'next[]');
+      for (const h of opts.hints || []) { note(h.say, 'hints[].say'); note(h.then, 'hints[].then'); }
+      note(opts.rope, 'rope');
       for (const d of opts.deals || []) {
         for (const f of DEAL_ID_FIELDS) note(d[f], `deals[].${f}`);
       }
@@ -147,6 +149,49 @@ for (const m of MAPS.values()) {
     }
   }
 }
+
+// --- the Maku Tree says where to go next (S256) ------------------------------
+// Every visit with nothing to hand over: with n Essences, who holds the next
+// dungeon's key until Link has it, then where that dungeon's door is; at five
+// and no Rod, the rope; the scene once it is owed; `makuOpened` after it. Driven
+// through the real `MakuTree.interact` on a stubbed game, state by state.
+const { MakuTree } = await import('../src/game/objects.js');
+let makuProved = 0;
+for (const m of MAPS.values()) {
+  for (const [key, def] of Object.entries(m.roomDefs || {})) {
+    for (const e of def.entities || []) {
+      if (!Array.isArray(e) || e[0] !== 'makuTree') continue;
+      const o = e[3];
+      const where = `${m.id}/${key} makuTree`;
+      const said = (essences, flags, stage = 0) => {
+        const t = new MakuTree(0, 0, o);
+        t.faceOnTalk = false;
+        let out = null;
+        t.interact({
+          progress: { essences: new Array(essences).fill(1), flags: { keyD1: true, ...flags }, trade: { stage, item: null } },
+          startDialogue: id => { out = out || id; },
+          startCutscene: id => { out = out || 'scene:' + id; },
+        }, { cx: 0, cy: 0 });
+        return out;
+      };
+      const rodStage = Math.max(0, ...(o.deals || []).map(d => d.stage));
+      const want = [];
+      (o.hints || []).forEach((h, n) => {
+        want.push([`${n} Essence(s), before '${h.flag}'`, said(n, {}, n ? rodStage : 0), h.say]);
+        want.push([`${n} Essence(s), with '${h.flag}'`, said(n, { [h.flag]: true }, n ? rodStage : 0), h.then]);
+      });
+      if (o.rope) want.push([`${o.sceneNeed} Essences and no Rod`, said(o.sceneNeed, {}, 0), o.rope]);
+      if (o.scene) want.push([`${o.sceneNeed} Essences and the Rod`, said(o.sceneNeed, {}, rodStage), 'scene:' + o.scene]);
+      if (o.sceneAfter) want.push(['after the scene', said(o.sceneNeed, { [o.sceneFlag]: true }, rodStage), o.sceneAfter]);
+      for (const [state, got, exp] of want) {
+        if (got !== exp) problems.push(`${where}: at ${state} she says '${got}', not '${exp}'`);
+        else makuProved++;
+      }
+    }
+  }
+}
+console.log(`check-dialogue: the Maku Tree's where-next lines proved in ${makuProved} state(s)`);
+if (!makuProved) problems.push('no Maku Tree hint state was proved');
 
 // --- an id defined and never referenced -------------------------------------
 const orphans = [...defined].filter(id => !referenced.has(id));

@@ -206,8 +206,10 @@ a lot in both.
   `houseMaku/0,0,0`. **Go here first.** Her first word to you is the
   **Barnacle Key** (`makuKey`), the key to the Tidewash Grotto: every dungeon
   door is locked with its own key now, Oracle of Seasons' way (S154). After
-  that she will say `makuWait`: bring one Essence and something of the Bell's. Farore is in here too, at (7,4), and will tell
-  you what the Bell actually is.
+  that, every time you come back with nothing for her, she tells you where to
+  go next: who has the next dungeon's key, and once you have it, where its door
+  is (S256). If you ever lose the thread, come and ask her. Farore is in here
+  too, at (7,4), and will tell you what the Bell actually is.
 - **A village house** — tile (2,4), leading to `houseHearth/0,0,0`. A small
   rupee pickup on the floor at (2,4) and two people who explain the tide better
   than the sign does.
@@ -2169,9 +2171,12 @@ nothing but still speaks.
 Eight things to do off the main road. Five pay a Piece of Heart (they are
 numbered in the heart list above); they are all optional.
 
-- **The Hollow Den** (Heart Piece 19). In Bluff Hollow, the tree-lined clearing
-  north-west of the village square, a short cliff face stands in the trees with
-  a crack in it. Bomb the crack; a cave opens with the piece inside.
+- **The Root Cellar** (Heart Piece 19). In Rootwater, in the Drowned Wood, a
+  short rock face has a crack in it: bomb it. Inside, a block waits at the west
+  end of a walled channel: push it east over the dry seafloor at **LOW**, then
+  sound the sea to **MID** and push it on over the flooded sinkhole onto the
+  plate. (The Hollow Den in Bluff Hollow, where this piece used to be, still
+  opens to a bomb, and holds 100 rupees.)
 - **The Slackwater Cave** (Heart Piece 18). Up on the Cliffs of Kell, the Wind
   Shelf has a cave mouth in its top cliff that is under the sea except at **LOW
   tide**. Sound the sea down, wade the channel and walk in.
