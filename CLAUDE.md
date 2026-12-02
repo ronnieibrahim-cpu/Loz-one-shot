@@ -131,7 +131,7 @@ ripper credit in the header. The current set:
 | `src/data/sprites-enemies.js` | `tools/rip-enemies.py` |
 | `src/data/sprites-hud.js` | `tools/rip-hud.py` |
 | `src/data/tiles-terrain.js` | `tools/rip-terrain.py` |
-| `src/data/tiles-dungeon-themes.js` | `tools/rip-dungeon-themes.py` (since S241 also Seasons' side-view kit, layout $32, in each dungeon's side-view colours — `svBog*`, and since S243 the Dancing Dragon's `svCis*` with its wall lamp — and Ages' coral sprig for the Reefseed pillar) |
+| `src/data/tiles-dungeon-themes.js` | `tools/rip-dungeon-themes.py` (since S241 also Seasons' side-view kit, layout $32, in each dungeon's side-view colours — `svBog*`, and since S243 the Dancing Dragon's `svCis*` with its wall lamp — and Ages' coral sprig for the Reefseed pillar; since S256 each dungeon's carpet, `dFloor*Deco`, laid as `:`) |
 | `src/data/tiles-maku.js` | `tools/rip-maku.py` |
 | `src/data/screens-seasons.js` | `tools/rip-screens.py` (title sheet + the file select cut from the footage by `tools/grab-footage-frames.py`) |
 | `src/data/sprites-keys.js` | `tools/rip-keys.py` (the six dungeon keys, from the Oracles' key-item graphics in `assets/keys/`) |

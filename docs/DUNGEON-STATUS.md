@@ -41,6 +41,21 @@ its map declares `cell: [15, 11]`, it has its own Seasons kit, and
 after the dungeon before — see docs/GAME-PLAN.md "Dungeon keys". The six are
 played strictly in order; check-progression and check-playthrough prove it.
 
+## S256: EVERY DUNGEON'S FLOOR IS DRESSED
+
+The rooms were plain rectangles of one floor tile next to Seasons', which
+frames a room's corners in tile panels and lays carpets down its halls. Each
+dungeon kit now has a third floor, the carpet `:` (`dFloor*Deco`, cut by
+rip-dungeon-themes.py's "THE DUNGEON CARPETS" block from its source
+dungeon's own decorative floors, metatiles $a2-$a5), laid in 75 rooms of
+the nine dungeons by tools/oneshot/dress-dungeons.mjs: four corner panels,
+a centre carpet, or nothing (a third of rooms stay plain). Floor and only
+floor — the flood, every puzzle and the playthrough are unchanged; never on
+or beside a tide tile; side-view passages and painted tide floors skipped.
+Not `,`, the kit's second floor, because that is also what a damp basin
+looks like. Pictures: docs/briefs/s256/dressing-*.png. Not done: block
+clusters, inner wall pieces and statues (a layout change, not a look).
+
 ## S247: THE ENEMY LADDER, AND PUZZLES THAT CHIME
 
 The whole-game audit (docs/AUDIT-S247.md). D4 and D5 were D1's keese and

@@ -11,23 +11,17 @@
 - S256 was the human's whole-project review, done while they slept: the corner
   slide, loading at the respawn point, the Maku Tree's where-next, four faces
   recast, the Parrots' Roost, check-keys. Each is theirs to overrule.
-- Open choice: DRESS THE DUNGEON ROOMS the way their source Seasons dungeons
-  are dressed (worn-floor streaks, block clusters, inner walls, statues), or
-  leave them. Pictures: dressing-seasons-source.png beside dressing-ours-d1.png.
+- Then, told to "automate it all", S256 dressed every dungeon's floor with its
+  source dungeon's carpets (75 rooms; docs/briefs/s256/dressing-*.png). Block
+  clusters, inner walls and statues were NOT added (they change layouts).
 - The D5 -> D6 play guide (docs/briefs/s252/PLAY-D5-TO-D6.md) is still
   unplayed; their play notes win over everything below.
 
 ## The task
-1. Ask the human, once, for their answers on the S256 choices (overrule any of
-   the five changes; dungeon dressing yes or no) and for play notes.
-2. If dressing is a yes: start with the Tidewash Grotto only. Rip the source
-   dungeon's worn-floor pieces (the light streaks round the rooms of the blue
-   dungeon on oracle-seasons-dungeon-backgrounds.png, True Colors half, rooms
-   on a 241x177 pitch from 1456,26) through tools/rip-dungeon-themes.py, add
-   them to the `dungeonGrotto` legend as floor (no new flags; add the pairs to
-   validate.mjs SHARED), and dress the Grotto's rooms with them. Mock three
-   rooms first with tools/shoot-mock.mjs and show the human before rolling out.
-3. With notes and no dressing: fix the notes in order (rotation (i)).
+1. Ask the human, once, for their answers on the S256 changes (overrule any;
+   the carpets included — re-run tools/oneshot/dress-dungeons.mjs's inverse by
+   turning `:` back to `.` if they say no) and for play notes.
+2. Fix the notes in order (rotation (i)).
 
 ## Done means
 - node tools/test.mjs; node tools/validate.mjs; node tools/check-rippers.mjs;
@@ -37,7 +31,8 @@
   node tools/check-drift.mjs — and the whole table green.
 - npm run build; dist/ committed; NEXT-SESSION.md, STATE.md and this file
   updated; pushed; merged to main.
-- A person looks at the dressed rooms beside the source dungeon's.
+- A person looks at the dressed rooms beside the source dungeon's (S256's
+  pictures) and says keep or undo.
 
 ## Out of scope
 - Changing Link's collision box height (Seasons' head probe is 3 px higher;
