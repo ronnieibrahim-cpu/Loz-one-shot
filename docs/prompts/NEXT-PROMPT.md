@@ -12,8 +12,10 @@
   slide, loading at the respawn point, the Maku Tree's where-next, four faces
   recast, the Parrots' Roost, check-keys. Each is theirs to overrule.
 - Then, told to "automate it all", S256 dressed every dungeon's floor with its
-  source dungeon's carpets (75 rooms; docs/briefs/s256/dressing-*.png). Block
-  clusters, inner walls and statues were NOT added (they change layouts).
+  source dungeon's carpets (75 rooms; docs/briefs/s256/dressing-*.png) and
+  put three of Seasons' business scrubs in caves (scrubs-three-caves.png) —
+  the Stump Cellar's sells Reefseeds, which nothing else in the game did.
+  Block clusters, inner walls and statues were NOT added (layout changes).
 - The D5 -> D6 play guide (docs/briefs/s252/PLAY-D5-TO-D6.md) is still
   unplayed; their play notes win over everything below.
 
@@ -26,7 +28,7 @@
 ## Done means
 - node tools/test.mjs; node tools/validate.mjs; node tools/check-rippers.mjs;
   node tools/walk-dungeons.mjs; node tools/check-dungeon-strands.mjs;
-  node tools/check-keys.mjs; node tools/check-parrots.mjs;
+  node tools/check-keys.mjs; node tools/check-parrots.mjs; node tools/check-scrubs.mjs;
   node tools/check-playthrough.mjs (49/49 or more, THE END, never died);
   node tools/check-drift.mjs — and the whole table green.
 - npm run build; dist/ committed; NEXT-SESSION.md, STATE.md and this file

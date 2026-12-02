@@ -3198,6 +3198,26 @@ const FARORE_SWAY_HOLD = 16;
  *  interactionAnimation51d97 as Farore's sway, $10 frames a frame. */
 const STANDER_SWAY_HOLD = 16;
 
+// THE BUSINESS SCRUB (S256): Seasons' INTERAC_BUSINESS_SCRUB, read off
+// businessScrub.s and interactionceAnimations (interactionAnimations.s).
+/** px — he pops up when |dx| + |dy| from Link is under this. derived:
+ *  objectCheckLinkWithinDistance with c = $20 (bank0.s), which takes |dy|
+ *  off c before it compares |dx|, so the reach is a diamond, not a square. */
+const SCRUB_NOTICE = 32;
+/** f — the first up picture is held this long. derived: interactionAnimation
+ *  52762's `.db $28`. */
+const SCRUB_RISE_FRAMES = 40;
+/** f — each picture of his sway while he is up, and of his duck under.
+ *  derived: interactionAnimation52765's and 5276d's `.db $14`. */
+const SCRUB_SWAY_FRAMES = 20;
+/** f — each picture while he talks. derived: interactionAnimation52775's
+ *  `.db $10`. */
+const SCRUB_TALK_FRAMES = 16;
+/** px — how far his bush rides up his head while he is up, and while he
+ *  talks. derived: @bushYOffsets `.db $f8` and `.db $f5`. */
+const SCRUB_BUSH_UP = 8;
+const SCRUB_BUSH_TALK = 11;
+
 /** f — how often a wandering NPC picks a new direction. guessed. */
 const NPC_WANDER_PERIOD = 90;
 
@@ -4829,6 +4849,12 @@ __exports["BOSS_EXPLOSION_HOLDS"] = BOSS_EXPLOSION_HOLDS;
 __exports["BOSS_MUSIC_RESUME_FRAMES"] = BOSS_MUSIC_RESUME_FRAMES;
 __exports["FARORE_SWAY_HOLD"] = FARORE_SWAY_HOLD;
 __exports["STANDER_SWAY_HOLD"] = STANDER_SWAY_HOLD;
+__exports["SCRUB_NOTICE"] = SCRUB_NOTICE;
+__exports["SCRUB_RISE_FRAMES"] = SCRUB_RISE_FRAMES;
+__exports["SCRUB_SWAY_FRAMES"] = SCRUB_SWAY_FRAMES;
+__exports["SCRUB_TALK_FRAMES"] = SCRUB_TALK_FRAMES;
+__exports["SCRUB_BUSH_UP"] = SCRUB_BUSH_UP;
+__exports["SCRUB_BUSH_TALK"] = SCRUB_BUSH_TALK;
 __exports["NPC_WANDER_PERIOD"] = NPC_WANDER_PERIOD;
 __exports["NPC_WANDER_SPEED"] = NPC_WANDER_SPEED;
 __exports["ENEMY_SHOT_SPEED"] = ENEMY_SHOT_SPEED;
@@ -19774,7 +19800,7 @@ function installHouses() {
       chain: { start: 'parrotChainStart', next: 'parrotChainNext', done: 'parrotChainDone' } }],
     ['parrot', 8, 4, { colour: 'orange', perched: true,
       tips: ['parrotTipSlide', 'parrotTipSigns', 'parrotTipSpin', 'parrotTipShield', 'parrotTipThrow',
-        'parrotTipWalls', 'parrotTipBlanks', 'parrotTipMaku', 'parrotTipLow'] }],
+        'parrotTipWalls', 'parrotTipBlanks', 'parrotTipMaku', 'parrotTipLow', 'parrotTipScrubs'] }],
   ], { rx: 7, ry: 7, px: 64, py: 88 }, [
     // Seasons' bird house stands its birds along both walls; these four perch
     // on stools there, a shelf and the clock on the north wall, a rug between.
@@ -29672,7 +29698,7 @@ const { Entity, defineEntity, moveEntity, canOccupy, groundFlags, tideAt, DIR_VE
 const { F, getTileDef } = __require("world/tileset.js");
 const { TILE } = __require("core/screen.js");
 const { FP_ONE, sp } = __require("core/fixed.js");
-const { sprites } = __require("gfx/art.js");
+const { sprites, tiles } = __require("gfx/art.js");
 const { drawText } = __require("gfx/font.js");
 const { addRupees, heal, addBombs, addReefseeds, addBottles, addKey, giveItem, addHeartContainer, addHeartPiece, HEART_UNITS, setFlag, flag, hasItem, reefseedBase } = __require("game/progress.js");
 const { itemName, itemIcon, ITEMS } = __require("game/items.js");
@@ -29680,7 +29706,7 @@ const { CHARMS, giveCharm, openCharmCases } = __require("game/scrimshaw.js");
 const { getText } = __require("game/dialogue.js");
 const { ERRANDS, SAND_DOLLAR_FLAGS, LETTERS } = __require("data/errands.js");
 const { FLOAT_DIRS } = __require("game/float-path.js");
-const { PICKUP_LIFE_FRAMES, PICKUP_POP_SPEED, PICKUP_GRAVITY, PICKUP_BOUNCE_MIN, PICKUP_BLINK_FRAMES, BLOCK_SLIDE_SPEED, FAIRY_LEG_SPEEDS, FAIRY_LEG_MIN, FAIRY_LEG_SPAN, FAIRY_HOVER_Z, FAIRY_ARM_FRAMES, NPC_WANDER_PERIOD, NPC_WANDER_SPEED, TOWNSFOLK_WALK_FRAME_FRAMES, ESSENCE_SPARKLE_EVERY, ESSENCE_SPARKLE_SPREAD, BELLOWS_PUSH, BELLOWS_RAFT_SCALE, BELLOWS_WHEEL_COAST, BELL_CHIME_FRAMES, WHEEL_SPIN_BEAT, CARVE_PRICE, CHARM_CASE_MAX, CHARM_LOW_ESSENCES, CHARM_HIGH_ESSENCES, CHARM_CASE_ESSENCES, RACE_SHORE_FRAMES, RACE_POOL_FRAMES, TORCH_FLAME_FRAMES, TORCH_BURN_FRAMES, KEY_FALL_FRAMES, LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES, FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES, BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES, STANDER_SWAY_HOLD } = __require("data/feel.js");
+const { PICKUP_LIFE_FRAMES, PICKUP_POP_SPEED, PICKUP_GRAVITY, PICKUP_BOUNCE_MIN, PICKUP_BLINK_FRAMES, BLOCK_SLIDE_SPEED, FAIRY_LEG_SPEEDS, FAIRY_LEG_MIN, FAIRY_LEG_SPAN, FAIRY_HOVER_Z, FAIRY_ARM_FRAMES, NPC_WANDER_PERIOD, NPC_WANDER_SPEED, TOWNSFOLK_WALK_FRAME_FRAMES, ESSENCE_SPARKLE_EVERY, ESSENCE_SPARKLE_SPREAD, BELLOWS_PUSH, BELLOWS_RAFT_SCALE, BELLOWS_WHEEL_COAST, BELL_CHIME_FRAMES, WHEEL_SPIN_BEAT, CARVE_PRICE, CHARM_CASE_MAX, CHARM_LOW_ESSENCES, CHARM_HIGH_ESSENCES, CHARM_CASE_ESSENCES, RACE_SHORE_FRAMES, RACE_POOL_FRAMES, TORCH_FLAME_FRAMES, TORCH_BURN_FRAMES, KEY_FALL_FRAMES, LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES, FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES, BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES, STANDER_SWAY_HOLD, SCRUB_NOTICE, SCRUB_RISE_FRAMES, SCRUB_SWAY_FRAMES, SCRUB_TALK_FRAMES, SCRUB_BUSH_UP, SCRUB_BUSH_TALK } = __require("data/feel.js");
 const { MAPS, getMap } = __require("world/maps.js");
 const { tradeName } = __require("data/trade.js");
 const { OBJECT_THEMES, TORCH_FLAME_COUNT } = __require("data/sprites-objects.js");
@@ -30546,6 +30572,134 @@ class Parrot extends NPC {
   }
 }
 defineEntity('parrot', (x, y, o) => new Parrot(x, y, o));
+
+// --------------------------------------------------------------------------
+// THE BUSINESS SCRUB (S256). Seasons' INTERAC_BUSINESS_SCRUB (businessScrub.s):
+// a merchant who lives under a bush in a cave, selling one thing. Hidden, he
+// is only his bush — a sprite copy of the cave's own bush tile
+// (TILEINDEX_DUNGEON_BUSH, `cvBush`), so the cave looks like it has a bush in
+// it. When Link comes within SCRUB_NOTICE (|dx| + |dy|), he pops up with the
+// bush riding SCRUB_BUSH_UP px up his head and sways; spoken to, he talks
+// with it SCRUB_BUSH_TALK px up and asks Yes or No. When Link goes, he ducks
+// back under. His tile is solid, as objectMakeTileSolid makes it, so Link
+// slides round him as round a rock.
+//
+// The cartridge's order: too few Rupees says so (TX_4507), then a bag
+// already full (TX_4508), and a sale takes the Rupees, fills the bag by
+// `count` and plays SND_GETSEED (TX_4505). A bag he cannot fill because
+// there is no bag yet is ours to answer (the cartridge never meets it): he
+// says `need` and does not ask.
+//
+//   ['scrub', 8, 2, { sells: 'seeds', count: 10, price: 20,
+//                     ask, decline, poor, full, need, thanks }]
+//
+// `ask` may be a function of (game, scrub), and `scrub.cost(game)` is the
+// price after the Chandler's Eye — quoted, checked and paid as one number,
+// the shop's own rule.
+// --------------------------------------------------------------------------
+const SCRUB_STOCK = {
+  seeds: { cap: (g) => g.reefseedCap(), have: (p) => p.reefseeds || 0,
+    give: (g, n) => addReefseeds(g.progress, n, g.reefseedCap()) },
+  bombs: { cap: (g) => g.progress.maxBombs || 0, have: (p) => p.bombs || 0,
+    give: (g, n) => addBombs(g.progress, n) },
+  bottle: { cap: (g) => g.progress.maxBottles || 0, have: (p) => p.bottles || 0,
+    give: (g, n) => addBottles(g.progress, n) },
+};
+
+class Scrub extends NPC {
+  constructor(x, y, o = {}) {
+    super(x, y, { ...o, sprite: 'npc_scrub_up_0', faceOnTalk: false });
+    // A solid TILE (objectMakeTileSolid), not a person's 12x10 footprint.
+    this.hb = { x: 0, y: 0, w: 16, h: 16 };
+    this.tileLike = true;
+    this.wades = false;
+    this.sells = o.sells || 'seeds';
+    this.count = o.count || 10;
+    this.price = o.price || 20;
+    this.lines = { ask: o.ask, decline: o.decline, poor: o.poor, full: o.full, need: o.need, thanks: o.thanks };
+    // 'hidden', 'rise' (anim 1), 'idle' (anim 4), 'duck' (anim 3), 'talk' (anim 2).
+    this.state = 'hidden';
+    this.t = 0;
+    this.near = false;    // var39: Link is close
+    this.talkFrom = 0;
+  }
+
+  cost(game) { return game.shopPrice(this.price); }
+
+  /** Is Link close enough to bring him up? objectCheckLinkWithinDistance. */
+  linkNear(game) {
+    const pl = game.player;
+    if (!pl) return false;
+    return Math.abs(pl.cx - this.cx) + Math.abs(pl.cy - this.cy) < SCRUB_NOTICE;
+  }
+
+  update(game) {
+    this.frame++;
+    this.t++;
+    if (this.state === 'talk') {
+      // State 2: back to the sway (anim 4) once the last word is read.
+      if (!game.dialogue.active) { this.state = 'idle'; this.t = 0; }
+      return;
+    }
+    const near = this.linkNear(game);
+    if (near && !this.near) { this.near = true; this.state = 'rise'; this.t = 0; }
+    else if (!near && this.near) { this.near = false; this.state = 'duck'; this.t = 0; }
+    if (this.state === 'duck' && this.t >= SCRUB_SWAY_FRAMES) this.state = 'hidden';
+  }
+
+  /** The picture he shows now, or null under his bush. */
+  picture(game) {
+    switch (this.state) {
+      case 'rise': {
+        if (this.t < SCRUB_RISE_FRAMES) return 'npc_scrub_up_0';
+        return Math.floor((this.t - SCRUB_RISE_FRAMES) / SCRUB_SWAY_FRAMES) % 2 ? 'npc_scrub_up_0' : 'npc_scrub_up_1';
+      }
+      case 'idle': return Math.floor(this.t / SCRUB_SWAY_FRAMES) % 2 ? 'npc_scrub_up_0' : 'npc_scrub_up_1';
+      case 'duck': return 'npc_scrub_up_0';
+      // The world stands still while a box is open, so he talks on the
+      // game's own clock.
+      case 'talk': return Math.floor((game.frame - this.talkFrom) / SCRUB_TALK_FRAMES) % 2 ? 'npc_scrub_talk_1' : 'npc_scrub_talk_0';
+      default: return null;
+    }
+  }
+
+  /** How far his bush rides up his head (@bushYOffsets by animParameter). */
+  bushLift() {
+    if (this.state === 'talk') return SCRUB_BUSH_TALK;
+    if (this.state === 'hidden') return 0;
+    return SCRUB_BUSH_UP;
+  }
+
+  say(game, id) { if (id) game.startDialogue(id, this); }
+
+  interact(game) {
+    // Only while he is up (var39): under his bush he is a bush.
+    if (!this.near || this.state === 'talk') return;
+    this.state = 'talk'; this.t = 0; this.talkFrom = game.frame;
+    const p = game.progress, S = SCRUB_STOCK[this.sells], L = this.lines;
+    if (!S || S.cap(game) <= 0) { this.say(game, L.need); return; }
+    game.askDialogue(L.ask, this, ['Yes', 'No'], (pick) => {
+      if (pick !== 0) { this.say(game, L.decline); return; }
+      const price = this.cost(game);
+      if (p.rupees < price) { game.audio.sfx('deny'); this.say(game, L.poor); return; }
+      if (S.have(p) >= S.cap(game)) { this.say(game, L.full); return; }
+      S.give(game, this.count);
+      addRupees(p, -price);
+      game.audio.sfx('gotAmmo');   // SND_GETSEED
+      this.say(game, L.thanks);
+    });
+  }
+
+  draw(ctx, game, ox, oy) {
+    const x = ox + this.x, y = oy + this.y;
+    // His bush first: the cartridge queues the scrub ahead of the bush it
+    // spawns, and the earlier sprite is the one on top.
+    tiles.draw(ctx, 'cvBush', x, y - this.bushLift(), { pal: 'cvBush' });
+    const pic = this.picture(game);
+    if (pic) sprites.draw(ctx, pic, x, y);
+  }
+}
+defineEntity('scrub', (x, y, o) => new Scrub(x, y, o));
 
 // --------------------------------------------------------------------------
 // A race (S155 side content): a `racer` who starts the clock and a
@@ -32856,6 +33010,8 @@ __exports["NPC"] = NPC;
 __exports["heartPieceKeys"] = heartPieceKeys;
 __exports["heartPieceTaken"] = heartPieceTaken;
 __exports["Parrot"] = Parrot;
+__exports["SCRUB_STOCK"] = SCRUB_STOCK;
+__exports["Scrub"] = Scrub;
 __exports["Racer"] = Racer;
 __exports["RaceGoal"] = RaceGoal;
 __exports["StakeMark"] = StakeMark;
@@ -61360,6 +61516,25 @@ const DUNGEON_THEME_ART = {
     1113322222223311
     1111133333331111`,
 
+  // the bush (TILEINDEX_DUNGEON_BUSH), Holodrum's caves — Seasons tileset $31 (Holodrum's caves), metatile $20
+  cvBush: `
+    ................
+    .......22.......
+    .22...2112...22.
+    .212.211112.212.
+    .21122122122112.
+    .21212211221212.
+    .21121211212112.
+    ..211221122112..
+    ...2222222222...
+    ..211222222112..
+    .21121212222112.
+    .21112112121112.
+    .22222111122222.
+    .....211112.....
+    ......2222......
+    ................`,
+
   // the stair down, Holodrum's caves — Seasons tileset $31 (Holodrum's caves), metatile $45
   cvStairsDown: `
     2222222222222222
@@ -61990,6 +62165,7 @@ const DUNGEON_THEME_PALETTES = {
   cvDoor: ['#bd7b00', '#733100', '#000000', '#000000'],
   cvPot: ['#ffd68c', '#9c8463', '#843100', '#000000'],
   cvRock: ['#ffd68c', '#9c8463', '#843100', '#000000'],
+  cvBush: ['#9c8463', '#10ad42', '#000000', '#000000'],
   cvStairsDown: ['#e7ad39', '#bd7b00', '#733100', '#000000'],
   cvStairsUp: ['#e7ad39', '#bd7b00', '#733100', '#000000'],
   cvDoorN: ['#bd7b00', '#733100', '#000000', '#000000'],
@@ -68135,7 +68311,10 @@ function installCoreTiles() {
     // kelp in the Keep's own cold register instead. Flags, `underArt` and the
     // `cut` transform are `dSnarl`'s to the bit: a theme may change the look
     // and never the rules, so check-reefseed proves the identical room.
-    dSnarlAbyss: { art: ART.bush, pal: 'reef', flags: F.SOLID, underArt: 'dWaterD' },
+    // Since S256 Ages' seaweed, as the Shrine's snarl is (the human's S255
+    // pick, "Ages' seaweed in green"); the bush was the Shrine's old look.
+    dSnarlAbyss: { art: ART.kelp0, pal: 'reef', flags: F.SOLID, underArt: 'dWaterD',
+      anim: ['kelp0', 'kelp1', 'kelp2', 'kelp3'], animRate: SEAWEED_ANIM_RATE },
 
     // --- the Coral Spire --------------------------------------------------
     //
@@ -68148,7 +68327,11 @@ function installCoreTiles() {
     // sits in the register of the room around it. Flags, `underArt` and the
     // `cut` transform are `dSnarl`'s to the bit: a theme may change the look
     // and never the rules, so check-reefseed proves the identical room.
-    dSnarlCoral: { art: ART.bush, pal: 'coral', flags: F.SOLID, underArt: 'dWaterD' },
+    // Since S256 Ages' seaweed too, in the sea-plant green `reef` rather than
+    // the Spire's pink: the human chose the snarl's look as seaweed in green
+    // (S255), and the pink bush in the Whelk Hollow read as a flower.
+    dSnarlCoral: { art: ART.kelp0, pal: 'reef', flags: F.SOLID, underArt: 'dWaterD',
+      anim: ['kelp0', 'kelp1', 'kelp2', 'kelp3'], animRate: SEAWEED_ANIM_RATE },
 
     // And the bar is not borrowed at all, the way the Keep's lintel is not.
     // The Shrine's `dSnag` is a drowned OAK over `dFloorWood`, so placing it
@@ -69226,6 +69409,12 @@ function installCaves() {
           // Its Piece of Heart moved to the Wind Shelf's sea cave (S155, side
           // content); a rupee keeps the spot.
           ['pickup', 4, 1, { kind: 'rupee20' }],
+          // A business scrub (S256): a Bottled Tide by the salt pans that
+          // keep its case, cheaper than the shop's. (The Palace below has no
+          // sealed sea; a bottle is for the dungeons' boss rooms and the
+          // rooms that pin the tide.)
+          ['scrub', 8, 6, { sells: 'bottle', count: 1, price: 30, ask: 'scrubTideAsk', need: 'scrubTideNeed',
+            decline: 'scrubDecline', poor: 'scrubPoor', full: 'scrubFull', thanks: 'scrubThanks' }],
         ],
         readable: [[7, 2, 'A palace notice, half finished: "The rest of the palace is underwater. Don\'t go looking!"']],
         warps: [
@@ -69359,6 +69548,11 @@ function installCaves() {
         ],
         entities: [
           ['chest', 4, 3, { rupees: 50 }],
+          // A business scrub (S256) under the bush at the back: the only
+          // place in the world that sells Reefseeds, a short walk from the
+          // Drowned Wood Shrine that teaches them.
+          ['scrub', 5, 2, { sells: 'seeds', count: 10, price: 20, ask: 'scrubSeedsAsk', need: 'scrubSeedsNeed',
+            decline: 'scrubDecline', poor: 'scrubPoor', full: 'scrubFull', thanks: 'scrubThanks' }],
         ],
         warps: [{ x: 5, y: 7, to: { map: 'overworld', floor: 0, rx: 7, ry: 5, px: 80, py: 64, dir: 'down' } }],
       },
@@ -69504,6 +69698,10 @@ function installCaves() {
         ],
         entities: [
           ['chest', 4, 3, { rupees: 100 }],
+          // A business scrub (S256): bombs on the far shore, ten for less
+          // than the shop asks, for whoever finds the stair under the bush.
+          ['scrub', 7, 2, { sells: 'bombs', count: 10, price: 30, ask: 'scrubBombsAsk', need: 'scrubBombsNeed',
+            decline: 'scrubDecline', poor: 'scrubPoor', full: 'scrubFull', thanks: 'scrubThanks' }],
         ],
         warps: [{ x: 5, y: 6, to: { map: 'overworld', floor: 0, rx: 14, ry: 9, px: 64, py: 48, dir: 'down' } }],
       },
@@ -81221,6 +81419,21 @@ const DIALOGUE = {
   parrotTipBlanks: 'Squawk! Blank charms come up when you dredge the seafloor. The scrimshander in the square carves them!',
   parrotTipMaku: 'Squawk! Lost? The Maku Tree always knows where you should go next!',
   parrotTipLow: 'Squawk! The sea leaves things behind at LOW tide. Walk the wet sand and look!',
+  parrotTipScrubs: 'Squawk! A bush growing in a cave? Walk right up to it! The one under the islet in Stump Pool sells Reefseeds!',
+
+  // THE BUSINESS SCRUBS (S256): Seasons' merchants who live under a bush in a
+  // cave. Each sells one thing; the price is the scrub's own `cost`, so the
+  // Chandler's Eye shows in what he asks.
+  scrubSeedsAsk: (g, s) => `Psst! Don't run off! Reefseeds, fresh off the reef! ${s.count} for ${s.cost(g)} Rupees. Want some?`,
+  scrubBombsAsk: (g, s) => `Whoa, a customer! Bombs! The shop's too far off for these parts. ${s.count} for ${s.cost(g)} Rupees. Buy some?`,
+  scrubTideAsk: (g, s) => `Shh, keep it down! A Bottled Tide! It moves the sea where the conch can't. Only ${s.cost(g)} Rupees! Want one?`,
+  scrubSeedsNeed: 'Psst! I sell Reefseeds! ...You haven\'t got anything to throw them with. Come back when you do!',
+  scrubBombsNeed: 'Whoa, a customer! I sell bombs! ...But you\'ve got no bag to keep them in. Come back with one!',
+  scrubTideNeed: 'Shh! I sell the sea in bottles! ...You\'ve got no case to carry one. Come back with one!',
+  scrubDecline: 'Hmph! Fine, then. I\'ll be under my bush if you change your mind.',
+  scrubPoor: 'Hey! You don\'t have enough Rupees! No Rupees, no deal!',
+  scrubFull: 'You can\'t carry any more than that! Come back when you\'ve used some up.',
+  scrubThanks: 'Pleasure doing business! Don\'t go telling the shop about me!',
 };
 
 const CUTSCENES = {
@@ -85100,7 +85313,9 @@ __define("data/sprites-npcs.js", function (__exports, __require) {
 // INTERAC_FLOODED_HOUSE_GIRL in spr_mrsruul_villagers), each in its own
 // default animation, tile base and palette, the same way Farore is cut;
 // and the four parrots (npc_parrot_*), Seasons' INTERAC_BIRD in
-// spr_goron_parrot, subids 0-3, one palette each.
+// spr_goron_parrot, subids 0-3, one palette each; and the business
+// scrub (npc_scrub_up_*, npc_scrub_talk_*), INTERAC_BUSINESS_SCRUB's
+// oam frames 1-4 in spr_hostilescrub, its own base and palette.
 
 const { sprites } = __require("gfx/art.js");
 const { registerPalettes } = __require("gfx/palettes.js");
@@ -85388,6 +85603,78 @@ const NPC_ART = {
     ..31111333333333
     ...333303303....
     ...333333333....` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_talk_0: { pal: 'npc_scrub_talk_0', art: `
+    ................
+    ......33333.....
+    ....331111033...
+    ...30301103013..
+    ..3103300330113.
+    ..3100300300113.
+    .311100110011113
+    .311333311111113
+    .313100133111113
+    .313033031111133
+    .313033031113333
+    ..3310013333333.
+    ..333333333333..
+    .30001333310003.
+    3030301331030303
+    3333333333333333` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_talk_1: { pal: 'npc_scrub_talk_1', art: `
+    ................
+    .....33333......
+    ...330111133....
+    ..31030110303...
+    .3110330033013..
+    .3110030030013..
+    311110011001113.
+    311111113333113.
+    311111331001313.
+    331111130330313.
+    333311130330313.
+    .3333333100133..
+    ..333333333333..
+    .30001333310003.
+    3030301331030303
+    3333333333333333` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_up_0: { pal: 'npc_scrub_up_0', art: `
+    ................
+    ................
+    ................
+    ................
+    ...333..........
+    ..30013333......
+    ..3030131133....
+    ..30301110013...
+    ..303001300113..
+    .31000003001113.
+    .31100103001113.
+    .333331100333333
+    3300013113100033
+    3030301331030303
+    3133331331333313
+    .33333333333333.` },
+  // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
+  npc_scrub_up_1: { pal: 'npc_scrub_up_1', art: `
+    ................
+    ................
+    ................
+    ................
+    ..........333...
+    ......33331003..
+    ....3311310303..
+    ...31001110303..
+    ..311003100303..
+    .31110030000013.
+    .31110030100113.
+    333333001133333.
+    3300013113100033
+    3030301331030303
+    3133331331333313
+    .33333333333333.` },
   // extracted — pulled straight off the source sheet named in this file's own header, by this ripper.
   npc_seakid_0: { pal: 'npc_seakid_0', art: `
     ................
@@ -86188,6 +86475,10 @@ const NPC_ART_PALETTES = {
   npc_parrot_orange_1: ['#ffd68c', '#ff7b08', '#ff7b08', '#000000'],
   npc_parrot_red_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
   npc_parrot_red_1: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
+  npc_scrub_talk_0: ['#ffb531', '#de0000', '#de0000', '#000000'],
+  npc_scrub_talk_1: ['#ffb531', '#de0000', '#de0000', '#000000'],
+  npc_scrub_up_0: ['#ffb531', '#de0000', '#de0000', '#000000'],
+  npc_scrub_up_1: ['#ffb531', '#de0000', '#de0000', '#000000'],
   npc_seakid_0: ['#ffd68c', '#ff0829', '#ff0829', '#000000'],
   npc_shopkeeper: ['#ffd38c', '#1882ff', '#000000', '#000000'],
   npc_villager: ['#ffd38c', '#ff0829', '#000000', '#000000'],

@@ -248,8 +248,12 @@ whole reason it composes with the Conch instead of replacing it.
 | Combat | Wall off a charging enemy mid-charge, or grow one underneath a flier |
 | Puzzle | The delay: what it becomes depends on the tide two seconds from now, not the tide you threw it at |
 
-Seeds are carried like bombs — a counted consumable that refills from grass,
-pots and shops.
+Seeds are carried like bombs — a counted consumable. They refill from the
+five seed patches in the Drowned Wood Shrine (three each, taken once for good)
+and from the business scrub in the Stump Cellar (S256), who sells ten for 20
+Rupees, as often as asked; nothing drops them. (This line used to say "from
+grass, pots and shops", and none of the three did: the whole game held one
+bagful and fifteen more, and a player who spent them was out for good.)
 
 - **Overworld use** — the Sunken Marsh ledges: a pillar grown at LOW is the step
   up onto a shelf that has no other approach.
