@@ -766,18 +766,34 @@ export function installOptionalDungeons() {
       },
       '0,2,1': {
         name: 'Under the Court',
+        // THE TIDE FLOOR (S256): Ages' red and blue floor, the Mermaid's
+        // Cave's own kind of puzzle, in the Palace that is drawn from it.
+        // Every rise of the sea from LOW flips every tile it newly covers,
+        // unless the block stands on it; four turns of the conch and six
+        // pushes make it all blue, and a chest comes up. Found by searching
+        // layouts with tools/lib/tidefloor-flood.mjs and proved by
+        // check-tidefloor.mjs. Off the way to the eel, so nothing waits on it, and
+        // its block stands at the south edge, out of the walk from the stair
+        // to the north door and off every cell the Sluice Court's whirlpools
+        // drop Link on.
         map: [
           '###########L###',
           '#.00..........#',
           '#.00..........#',
           '#.00..........#',
-          '#.00..........#',
-          'L.00........S.#',
+          '#.00..fccf....#',
+          'L.00..fddf..S.#',
           '#.00..........#',
           '#.00..........#',
           '#.00..........#',
           '#.00..........#',
           '###############',
+        ],
+        floorRoom: { from: [11, 1], seas: [0, 1, 2] },
+        puzzle: { floor: true, flag: 'palace_court', reward: {} },
+        entities: [
+          ['block', 6, 8, { once: false }],
+          ['chest', 8, 8, { pickup: 'rupee100', needFlag: 'palace_court' }],
         ],
         warps: [stair(12, 5, P(1, 2, 1, 12, 6, 'up'))],
       },

@@ -460,6 +460,11 @@ export function installLegends() {
     '9': 'dDrownPalace', 'O': 'dPitPalace', 'w': 'dWaterPalaceS', 'W': 'dWaterPalaceD',
     // Its own stairs (S162): `/` goes down, `S` goes up, as Ages draws them.
     '/': 'dStairsDownPalace', 'S': 'dStairsUpPalace',
+    // The tide floor (S256, Under the Court), Mermaid's Cave's own puzzle:
+    // `c`/`d` red and blue under the sea at MID and HIGH, `f`/`g` at HIGH
+    // only, as the Shrine's.
+    'c': 'dTileRedLowPalace', 'd': 'dTileBlueLowPalace',
+    'f': 'dTileRedMidPalace', 'g': 'dTileBlueMidPalace',
   }, 'dungeonPalace');
   theme('dungeonAbyss',   'dFloorAbyss',   'dFloorAbyssAlt',   'dWallAbyss',   'dWallAbyssX',   'dBlockAbyss',   'dUrnAbyss');
   // The Abyssal Keep needs one tile no other dungeon has, and every digit in

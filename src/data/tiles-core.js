@@ -3130,6 +3130,12 @@ export function installCoreTiles() {
     dTileBlueLow: { tide: ['dTileBlue', 'dWaterD', 'dWaterD'], floorFlip: 'dTileRedLow', floorColour: 2 },
     dTileRedMid: { tide: ['dTileRed', 'dTileRed', 'dWaterD'], floorFlip: 'dTileBlueMid', floorColour: 0 },
     dTileBlueMid: { tide: ['dTileBlue', 'dTileBlue', 'dWaterD'], floorFlip: 'dTileRedMid', floorColour: 2 },
+    // The Sunken Palace's own (S256, Under the Court): the same Ages floor,
+    // going under in the Palace's own water rather than the shared navy.
+    dTileRedLowPalace: { tide: ['dTileRed', 'dWaterPalaceD', 'dWaterPalaceD'], floorFlip: 'dTileBlueLowPalace', floorColour: 0 },
+    dTileBlueLowPalace: { tide: ['dTileBlue', 'dWaterPalaceD', 'dWaterPalaceD'], floorFlip: 'dTileRedLowPalace', floorColour: 2 },
+    dTileRedMidPalace: { tide: ['dTileRed', 'dTileRed', 'dWaterPalaceD'], floorFlip: 'dTileBlueMidPalace', floorColour: 0 },
+    dTileBlueMidPalace: { tide: ['dTileBlue', 'dTileBlue', 'dWaterPalaceD'], floorFlip: 'dTileRedMidPalace', floorColour: 2 },
     // S184: THE SLUICE GATES of the Sealed Cistern, one in the north wall of
     // each tank on 2F: the Dragon's own shutter, shut, until the wheel over
     // it on 3F is turned (`openFlag`, `Game.applyStoryGates`), and then the
