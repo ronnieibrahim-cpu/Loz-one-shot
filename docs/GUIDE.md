@@ -1603,7 +1603,9 @@ stairs bring you back up. So walk across the pools at LOW and ride them down at
 HIGH. The route: down to the Undercroft (the Palace Stair's pool or its stair),
 west to **Under the Gallery**, whose stair comes up on the **Whirl Gallery**'s
 island (a Small Key); east through the locked door to **Under the Court**
-(swim its sumps above LOW) and up to the **Sluice Court** (a Small Key in a pool
+(swim its sumps above LOW; its red and blue floor is optional — every rise of
+the sea flips the tiles it covers except the one under the block, and all blue
+raises a 100-rupee chest: four turns of the conch, six pushes) and up to the **Sluice Court** (a Small Key in a pool
 you wade at LOW); north through the second lock and up to **the Weir**: at
 HIGH swim its drowned rim into the whirlpool, down into the sealed cellar with
 the **Boss Key**. The boss door is north of the Hall of Tides; behind it the

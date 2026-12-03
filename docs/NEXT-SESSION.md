@@ -174,6 +174,21 @@ inside terrain, no stuck mode — the engine is robust.
   Driftwood Cellar and its scrub). Both rip-npcs.py STANDERS, two frames on
   interactionAnimation51d5f ($10 = STANDER_SWAY_HOLD). East Lawn (0,8,8)
   stays open lawn on purpose: nothing there wanted saying.
+- THE SUNKEN PALACE GETS A TIDE FLOOR ("continue iterating"). The Palace
+  (16 rooms, one real puzzle) is drawn from Ages' Mermaid's Cave; its empty
+  Under the Court (palace 0,2,1) now holds the colour floor: `c`/`d` ->
+  `dTileRedLowPalace`/`dTileBlueLowPalace` (tiles-core.js; flood to
+  `dWaterPalaceD`; `f`/`g` the Mid pair), a 4x2 patch `fccf`/`fddf` at x 6-9
+  rows 4-5, one block at 6,8 (`once: false`). Two earlier picks failed: the
+  block at 11,4 sat in the walk from the stair to the north door (check-side's
+  Palace run walked over the stair and back up), and at 8,6 it sat on a cell
+  the Sluice Court's whirlpools drop Link on (check-whirlpool), floorRoom { from: [11, 1], seas: [0, 1, 2] }, puzzle
+  `palace_court`, and a 100-rupee chest at 8,8 on its flag. Four turns of
+  the conch and six pushes. Found by tools/oneshot/search-tidefloor.mjs (7
+  of 200 random symmetric layouts passed every model test; this one had the
+  longest fewest-press solution). check-tidefloor 43/43 including the
+  engine playing it. Off the way to the eel. Picture
+  docs/briefs/s256/palace-under-the-court.png.
 - NOT DONE, ON PURPOSE: block clusters and statues in dungeon rooms. Only 20
   rooms have no puzzle, enemy or boss, and they (the six mouths above all)
   are already composed — matching urns, pots, a central pool. In Seasons

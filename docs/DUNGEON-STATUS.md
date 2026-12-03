@@ -53,7 +53,9 @@ a centre carpet, or nothing (a third of rooms stay plain). Floor and only
 floor — the flood, every puzzle and the playthrough are unchanged; never on
 or beside a tide tile; side-view passages and painted tide floors skipped.
 Not `,`, the kit's second floor, because that is also what a damp basin
-looks like. Pictures: docs/briefs/s256/dressing-*.png. Not done: block
+looks like. Also S256: the Sunken Palace's Under the Court gained a tide floor
+(Ages' red and blue floor, one block, four turns of the conch) for a
+100-rupee chest, off the way to the eel. Pictures: docs/briefs/s256/dressing-*.png. Not done: block
 clusters, inner wall pieces and statues (a layout change, not a look).
 
 ## S247: THE ENEMY LADDER, AND PUZZLES THAT CHIME
