@@ -67820,6 +67820,12 @@ function installCoreTiles() {
     dTileBlueLow: { tide: ['dTileBlue', 'dWaterD', 'dWaterD'], floorFlip: 'dTileRedLow', floorColour: 2 },
     dTileRedMid: { tide: ['dTileRed', 'dTileRed', 'dWaterD'], floorFlip: 'dTileBlueMid', floorColour: 0 },
     dTileBlueMid: { tide: ['dTileBlue', 'dTileBlue', 'dWaterD'], floorFlip: 'dTileRedMid', floorColour: 2 },
+    // The Sunken Palace's own (S256, Under the Court): the same Ages floor,
+    // going under in the Palace's own water rather than the shared navy.
+    dTileRedLowPalace: { tide: ['dTileRed', 'dWaterPalaceD', 'dWaterPalaceD'], floorFlip: 'dTileBlueLowPalace', floorColour: 0 },
+    dTileBlueLowPalace: { tide: ['dTileBlue', 'dWaterPalaceD', 'dWaterPalaceD'], floorFlip: 'dTileRedLowPalace', floorColour: 2 },
+    dTileRedMidPalace: { tide: ['dTileRed', 'dTileRed', 'dWaterPalaceD'], floorFlip: 'dTileBlueMidPalace', floorColour: 0 },
+    dTileBlueMidPalace: { tide: ['dTileBlue', 'dTileBlue', 'dWaterPalaceD'], floorFlip: 'dTileRedMidPalace', floorColour: 2 },
     // S184: THE SLUICE GATES of the Sealed Cistern, one in the north wall of
     // each tank on 2F: the Dragon's own shutter, shut, until the wheel over
     // it on 3F is turned (`openFlag`, `Game.applyStoryGates`), and then the
@@ -69053,6 +69059,11 @@ function installLegends() {
     '9': 'dDrownPalace', 'O': 'dPitPalace', 'w': 'dWaterPalaceS', 'W': 'dWaterPalaceD',
     // Its own stairs (S162): `/` goes down, `S` goes up, as Ages draws them.
     '/': 'dStairsDownPalace', 'S': 'dStairsUpPalace',
+    // The tide floor (S256, Under the Court), Mermaid's Cave's own puzzle:
+    // `c`/`d` red and blue under the sea at MID and HIGH, `f`/`g` at HIGH
+    // only, as the Shrine's.
+    'c': 'dTileRedLowPalace', 'd': 'dTileBlueLowPalace',
+    'f': 'dTileRedMidPalace', 'g': 'dTileBlueMidPalace',
   }, 'dungeonPalace');
   theme('dungeonAbyss',   'dFloorAbyss',   'dFloorAbyssAlt',   'dWallAbyss',   'dWallAbyssX',   'dBlockAbyss',   'dUrnAbyss');
   // The Abyssal Keep needs one tile no other dungeon has, and every digit in
@@ -80996,18 +81007,34 @@ function installOptionalDungeons() {
       },
       '0,2,1': {
         name: 'Under the Court',
+        // THE TIDE FLOOR (S256): Ages' red and blue floor, the Mermaid's
+        // Cave's own kind of puzzle, in the Palace that is drawn from it.
+        // Every rise of the sea from LOW flips every tile it newly covers,
+        // unless the block stands on it; four turns of the conch and six
+        // pushes make it all blue, and a chest comes up. Found by searching
+        // layouts with tools/lib/tidefloor-flood.mjs and proved by
+        // check-tidefloor.mjs. Off the way to the eel, so nothing waits on it, and
+        // its block stands at the south edge, out of the walk from the stair
+        // to the north door and off every cell the Sluice Court's whirlpools
+        // drop Link on.
         map: [
           '###########L###',
           '#.00..........#',
           '#.00..........#',
           '#.00..........#',
-          '#.00..........#',
-          'L.00........S.#',
+          '#.00..fccf....#',
+          'L.00..fddf..S.#',
           '#.00..........#',
           '#.00..........#',
           '#.00..........#',
           '#.00..........#',
           '###############',
+        ],
+        floorRoom: { from: [11, 1], seas: [0, 1, 2] },
+        puzzle: { floor: true, flag: 'palace_court', reward: {} },
+        entities: [
+          ['block', 6, 8, { once: false }],
+          ['chest', 8, 8, { pickup: 'rupee100', needFlag: 'palace_court' }],
         ],
         warps: [stair(12, 5, P(1, 2, 1, 12, 6, 'up'))],
       },
