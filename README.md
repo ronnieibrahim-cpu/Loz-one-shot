@@ -24,12 +24,9 @@ always tide tiles**, so a screen's tide behaviour is readable at a glance.
 
 ## Playing it
 
-```sh
-npm run dev      # serves on http://localhost:8080
-```
-
-Then open the URL. ES modules need HTTP, so opening `index.html` from disk will
-not work.
+**Version 1.0.** The whole game is one file: open `dist/oracle-of-tides.html`
+in a browser — from disk, no server and no network, on a phone or a desktop.
+For development, `npm run dev` serves the source on http://localhost:8080.
 
 | Input | Action |
 |---|---|
@@ -41,84 +38,74 @@ not work.
 | P | Mute |
 | O | Debug overlay |
 
-Gamepads work (the right face button is A, the bottom one B, as on a Game Boy or a Switch controller), and on-screen controls appear on touch devices.
+Gamepads work (the right face button is A, the bottom one B, as on a Game Boy
+or a Switch controller), and on-screen controls appear on touch devices.
+
+A complete walkthrough is in `docs/GUIDE.md`.
+
+## What is in it
+
+- **The land of Thalassia**: 170 overworld screens in nine regions, three towns,
+  20 caves and 9 houses, all of it reshaped by the tide.
+- **Six dungeons**, each built on a different consequence of the tide, and
+  three optional ones — 237 dungeon rooms in all, at Oracle room size, with
+  every kind of puzzle proved solvable by its own checker.
+- **Our own items**: the Moon Conch, the Tidewright's Anchor, the Brineglass
+  Lens, the Kelp-Soled Cleats, the Squall Bellows, the Reefseed, the Dredge
+  Line, the Kilnshell, the Ferryman's Coin, the Resonance Rod and the Bottled
+  Tide, each with a verb for movement, combat and puzzles (`docs/ITEMS.md`).
+- **Six bosses, three minibosses and Nereth**, 23 kinds of enemy graded
+  dungeon by dungeon, and 28 Pieces of Heart.
+- **Side content**: the Coastwise Chain trade, errands, a race, a dive, the
+  bell-buoy echo, the scrimshander's charms, hidden merchants in caves and the
+  Parrots' Roost, whose birds tell you what you have left to find.
+- Seasons' own sound engine playing both cartridges' music and effects, and
+  our tracks compiled for it.
+
+## How it is proved
+
+```sh
+node tools/check-playthrough.mjs   # a new game played to THE END in the real engine
+node tools/test.mjs                # everything else that boots the game
+node tools/validate.mjs            # every room, tile and sprite, no browser
+```
+
+Beside those, 71 `tools/check-*.mjs` checkers each prove one part of the
+game — every dungeon finishable in any order of spending keys, every puzzle
+solvable and impossible to get trapped in, every chest reachable, every line
+of dialogue written, every generated art file exactly what its ripper emits.
+`CLAUDE.md` lists what each one proves. Version 1.0 shipped with every one of
+them green and the playthrough finishing without dying.
 
 ## Project layout
 
 ```
-src/core/     screen, input, audio (4-channel GBC synth)
+src/core/     screen, input, audio (the Game Boy's own sound engine)
 src/gfx/      art pipeline, palettes, bitmap font
 src/world/    tile registry with tide variants, rooms, maps
 src/game/     player, enemies, bosses, items, objects, HUD, menus, cutscenes
 src/data/     all content: tiles, sprites, maps, dungeons, enemies, story, music
-tools/        validator, headless play-test harness, sprite preview
-assets/sheets/ source sprite sheets: the canonical art reference
-docs/         GAME-PLAN.md (content contract), ART-DIRECTION.md (art rules),
-              HANDOFF.md (project state), briefs/AGENTS.md (authoring specs)
+tools/        rippers, checkers, the playthrough robot, screenshot tools
+assets/       the cartridges' graphics, tables and sound data, with credits
+docs/         GUIDE.md (walkthrough), GAME-PLAN.md, ITEMS.md, ART-DIRECTION.md,
+              NEXT-SESSION.md and HANDOFF.md (project history)
 ```
 
 Content is data, not code. `src/data/index.js` installs every pack into the
-engine registries, and both the game and the offline validator go through it, so
-whatever validates is exactly what the game loads.
-
-## Tooling
-
-```sh
-node tools/validate.mjs            # structural checks, no browser needed
-node tools/validate.mjs --strict   # also fail on unauthored sprites
-node tools/test.mjs --shots        # drive the game in headless Chromium
-node tools/preview.mjs link        # render a sprite pack to a contact sheet
-```
-
-`validate.mjs` checks art dimensions and legal characters, tile and tide-variant
-integrity, that every room grid is 8 rows of 10 characters, that every legend
-character resolves to a registered tile, and that every warp points at a room
-that exists.
-
-`test.mjs` boots the game in Chromium and asserts on live state across 35 checks
-covering boot, movement, sword combat, contact damage, the tide (including that
-a sandbar really is walkable at LOW and deep at HIGH), room transitions, cave
-warps, the menu, save/load round-tripping, death and respawn.
-
-## Current state
-
-The engine is complete and verified: all 35 assertions pass.
-
-| Area | State |
-|---|---|
-| Engine, renderer, audio, save system | Done |
-| Tide system and tide-variant tiles | Done |
-| Player, combat, items, enemies framework | Done |
-| Boss framework (phases, tells, weak points) | Done |
-| Link sprite | Extracted from the Oracle of Ages sheet, on-model |
-| HUD and terrain art | Done |
-| Boss and miniboss art | Placeholder quality, needs a redraw |
-| Enemy, NPC, object, effect and item-icon art | Not yet drawn |
-| Overworld (120 screens) | 6 screens of 120 |
-| Dungeons 1-8 | Not yet authored |
-| Boss and miniboss behaviour | Not yet implemented |
-| Story, dialogue, cutscenes | Intro only |
-| Music | 6 tracks, needs the full set |
-
-Unauthored sprites render as coloured placeholder boxes rather than vanishing,
-and `validate.mjs --strict` reports exactly which names are missing, so the gap
-is always visible and countable.
-
-The remaining work is content authoring against contracts that are already
-fixed and machine-checked: `docs/GAME-PLAN.md` pins the region layout, dungeon
-and item assignments and progression gates, and `docs/briefs/AGENTS.md` carries
-a complete spec for each remaining pack.
+engine registries, and both the game and the offline checkers go through it,
+so whatever validates is exactly what the game loads. See `CHANGELOG.md` for
+what 1.0 is.
 
 ## A note on names and art
 
 This is a private fan project. It uses the Oracles' names directly (Link,
 Zelda, Farore, the Maku Tree, Rupees, Octoroks), and its sprites and terrain are
-extracted from rips of *Oracle of Ages* and *Oracle of Seasons* via
-spriters-resource.com — which is the point rather than a shortcut: fidelity to
+extracted from *Oracle of Ages* and *Oracle of Seasons* — the cartridges'
+own graphics and tables via oracles-disasm, and rips via spriters-resource.com — which is the point rather than a shortcut: fidelity to
 how those games look and move is goal one, and an extraction is exact where a
 hand-drawing drifts. The engine, the tide mechanic, the land of Thalassia, its
 items, bosses and music are original.
 
 Every extraction lands in a generated file whose header names its sheet and its
-ripper, and `tools/rip-*.py` regenerate them from the sheets in
-`assets/sheets/`. See `docs/ART-DIRECTION.md`.
+ripper, and `tools/rip-*.py` regenerate them from `assets/`
+(`node tools/check-rippers.mjs` proves they do, byte for byte). See `docs/ART-DIRECTION.md`.

@@ -1,3 +1,14 @@
+## 1.0 — called (the human: "continue polishing until you think the game is truly 1.0, then call it")
+
+The last pass before calling it: sprite-manifest now lists every sprite the
+game draws (beamos, darknut, leever, pincer, statues, the coast fisher;
+validate skips a boss's `@n` palette frames whose base is listed), the dead
+`fairy` sfx entry is gone (the fairy is silent, as TREASURE_HEART_REFILL is),
+a monkey test over all 436 rooms found nothing, README rewritten for 1.0 and
+CHANGELOG.md added. What is left is listed in CHANGELOG.md as known and left
+on purpose, and everything else waits on a person's play notes: the D5 -> D6
+step, the robot's narrow boss wins (a harness matter, not a player one).
+
 ## S256 — the human's whole-project review: the corner slide, loading where a death would, where-next, faces, the Parrots' Roost, key soft-locks
 
 Branch claude/laughing-shannon-nlmwtd, off main at 0496e8f. The human asked
