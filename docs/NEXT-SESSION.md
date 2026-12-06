@@ -1,3 +1,16 @@
+## S257 — the 1.0 player's guide
+
+Branch claude/zealous-babbage-q9tfeu. The human asked for the visual
+walkthrough brought up to 1.0, covering all content, and an easy way to read
+it on a phone. docs/guide/index.html (one self-contained file, ~9 MB) was
+re-captured on 1.0 and extended: full walkthroughs of the three optional
+dungeons with numbered maps; the Parrots' Roost, business scrubs, letters,
+stake game, Maku Tree hints and late shop stock; the optional rooms added
+since S240 (Mirror Cell, Penstock, Sounding Way, Float Shaft, Under the Court,
+the Eye Hall, the Tide Gallery's held bridge); a generated "every room"
+appendix; a find box. It was also published as a private artifact for the
+phone. Details and the pipeline in docs/guide/README.md (S257).
+
 ## 1.0 — called (the human: "continue polishing until you think the game is truly 1.0, then call it")
 
 The last pass before calling it: sprite-manifest now lists every sprite the

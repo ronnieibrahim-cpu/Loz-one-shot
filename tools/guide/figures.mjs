@@ -377,7 +377,7 @@ FIGURES.push(
 
   // ---------------------------------------------------------- road to D4
   { out: 'ow-leg4', scale: 1, map: { rooms: ow(range(1, 4), range(3, 8)) }, marks: [
-    { trail: { from: 851, to: 882, every: 8 }, w: 3 },
+    { trail: { from: 852, to: 883, every: 8 }, w: 3 },
     { n: 1, at: [3, 4, 9, 4] }, { n: 2, at: [1, 3, 6, 2] },
   ] },
   { out: 'ow4-deepcut', src: 'ow4-deepcut-whole', marks: [{ ring: [8, 4] }, lbl('rockfall: bomb it from the right', [8, 5.2])] },
@@ -469,7 +469,7 @@ FIGURES.push(
   // ---------------------------------------------------------- road to D5
   { out: 'ow5-noble', src: 'ow5-noble' },
   { out: 'ow-leg5', scale: 1, map: { rooms: ow(range(1, 9), range(3, 7)) }, marks: [
-    { trail: { from: 1193, to: 1215, every: 8 }, w: 3 },
+    { trail: { from: 1194, to: 1216, every: 8 }, w: 3 },
     { n: 1, at: [3, 7, 3, 2] }, { n: 2, at: [5, 4, 4, 3] },
   ] },
 
@@ -546,7 +546,7 @@ FIGURES.push(
   // ---------------------------------------------------------- road to D6
   { out: 'ow6-rod', src: 'ow6-rod' },
   { out: 'ow-leg6', scale: 1, map: { rooms: ow(range(1, 4), range(0, 7)) }, marks: [
-    { trail: { from: 1825, to: 1847, every: 8 }, w: 3 },
+    { trail: { from: 1827, to: 1849, every: 8 }, w: 3 },
     { n: 1, at: [4, 7, 4, 1] }, { n: 2, at: [3, 4, 9, 4] }, { n: 3, at: [1, 0, 4, 3] },
   ] },
 
@@ -657,4 +657,59 @@ FIGURES.push(
   // S201: the quarryman's door (S195) and the lighthouse's cove (S200).
   sc('quarry', 'ow-t1-3-5', 7, 1, 'bomb the crack'),
   sc('cove', 'ow-lit-0-1', 8, 0, 'open once the lamp is lit'),
+);
+
+// ---------------------------------------------------- S257: the 1.0 guide's new pictures
+const one = (out, src, marks, scale = 2) => ({ out, src, scale, marks });
+const LOWB = { tag: 'LOW TIDE', corner: 'bl' }, MIDB = { tag: 'MID TIDE', corner: 'bl' }, HIGHB = { tag: 'HIGH TIDE', corner: 'bl' };
+FIGURES.push(
+  one('roost', 'n-roost', [
+    { ring: [1, 2] }, lbl('GREEN: hearts', [2.2, 1.2], 'w'), { ring: [1, 4] }, lbl('BLUE: errands', [2.2, 5.2], 'w'),
+    { ring: [8, 2] }, lbl('RED: the trade', [6.8, 1.2], 'e'), { ring: [8, 4] }, lbl('ORANGE: tips', [6.8, 5.2], 'e'),
+  ]),
+  one('roost-door', 'ow-t1-7-7', [{ ring: [4, 4] }, lbl('the Parrots\' Roost', [4, 5.2], 's')]),
+  one('scrub-seeds', 'n-scrub-cave8', [{ ring: [5, 2] }, lbl('Reefseeds: 10 for 20 rupees', [5, 0.9], 'n')]),
+  one('scrub-bombs', 'n-scrub-cave13', [{ ring: [7, 2] }, lbl('Bombs: 10 for 30 rupees', [6, 0.9], 'n')]),
+  one('scrub-bottle', 'n-scrub-cave4', [{ ring: [8, 6] }, lbl('Bottled Tide: 30 rupees', [6.5, 4.8], 'n')]),
+  one('letter-dunes', 'n-letter-11-6', [{ ring: [9, 3] }, lbl('a letter in a bottle', [7, 4.4], 's'), LOWB]),
+  one('letter-anemone', 'n-letter-12-4', [{ ring: [6, 1] }, lbl('a letter in a bottle', [6, 2.2], 's'), LOWB]),
+  one('letter-brine', 'n-letter-6-0', [{ ring: [4, 1] }, lbl('a letter in a bottle', [4, 2.2], 's'), LOWB]),
+  one('letter-causeway', 'n-letter-2-0', [{ ring: [8, 1] }, lbl('a letter in a bottle', [8, 2.2], 's'), LOWB]),
+  one('stakegame', 'ow-t1-7-4', [
+    { ring: [6, 1] }, lbl('the Kelper', [7.6, 1.7], 's'),
+    { ring: [3, 4] }, { ring: [5, 3] }, { ring: [6, 5] }, lbl('three floats', [4.6, 6.4], 's'),
+  ]),
+  one('gardener', 'ow-t1-6-8', [{ ring: [5, 3] }, lbl('the gardener', [5, 4.2], 's')]),
+  one('netmender', 'ow-t1-13-8', [{ ring: [8, 3] }, lbl('the net-mender', [8, 4.2], 's')]),
+  one('court-low', 'n-court-0', [LOW], 3), one('court-mid', 'n-court-1', [MID], 3), one('court-high', 'n-court-2', [HIGH], 3),
+  one('soundingway', 'n-soundingway-2', [{ ring: [7, 2] }, lbl('100 rupees: only at HIGH', [7, 3.4], 's'), HIGHB], 3),
+  one('floatshaft', 'n-floatshaft-0', [{ ring: [10, 8] }, lbl('100 rupees: only at LOW', [10, 6.6], 'n'), LOWB], 3),
+  one('mirror', 'n-mirror-0', [
+    { ring: [5, 7] }, lbl('the block', [5, 8.4], 's'), { ring: [9, 1] }, lbl('the statue', [11, 2.4], 's'),
+    { ring: [6, 1] }, { ring: [9, 7] }, lbl('plates', [9, 8.4], 's'), LOWB,
+  ], 3),
+  one('penstock', 'n-penstock-0', [
+    { ring: [2, 1] }, lbl('the wheel', [2, 2.4], 's'), { ring: [12, 8] }, lbl('the ice block', [12, 9.4], 's'),
+    { ring: [8, 1] }, lbl('the plate', [8, 2.4], 's'), LOWB,
+  ], 3),
+);
+
+// ---------------------------------------------------- S257: the optional dungeons' maps
+FIGURES.push(
+  { out: 'vault-map', scale: 1, map: { rooms: floorRooms('vault', 0) }, marks: [
+    { n: 1, at: [1, 2, 7, 4] }, { n: 2, at: [1, 1, 3, 5] }, { n: 3, at: [2, 1, 7, 3] }, { n: 4, at: [1, 1, 1, 5] },
+    { n: 5, at: [0, 1, 3, 5] }, { n: 6, at: [0, 0, 11, 5] }, { n: 7, at: [1, 0, 7, 5] },
+  ] },
+  { out: 'eyrie-map', scale: 1, map: { rooms: floorRooms('eyrie', 0) }, marks: [
+    { n: 1, at: [1, 2, 7, 7] }, { n: 2, at: [2, 1, 2, 5] }, { n: 3, at: [1, 1, 1, 5] }, { n: 4, at: [0, 1, 3, 6] },
+    { n: 5, at: [0, 0, 3, 5] }, { n: 6, at: [1, 0, 7, 5] },
+  ] },
+  { out: 'palace-map-1f', scale: 1, map: { rooms: floorRooms('palace', 1) }, marks: [
+    { n: 1, at: [1, 2, 12, 8] }, { n: 3, at: [0, 1, 8, 5] }, { n: 5, at: [2, 1, 6, 6] }, { n: 7, at: [2, 0, 8, 4] },
+    { n: 8, at: [1, 1, 7, 2] }, { n: 9, at: [1, 0, 7, 5] }, { n: 11, at: [0, 2, 7, 8] }, { n: 12, at: [0, 0, 7, 5] },
+  ] },
+  { out: 'palace-map-b1', scale: 1, map: { rooms: floorRooms('palace', 0) }, marks: [
+    { n: 2, at: [1, 1, 7, 5] }, { n: 4, at: [1, 1, 12, 5] }, { n: 6, at: [2, 1, 11, 2] }, { n: 7, at: [2, 0, 8, 5] },
+    { n: 10, at: [1, 0, 7, 5] }, { n: 13, at: [2, 1, 8, 7] },
+  ] },
 );

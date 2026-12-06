@@ -92,3 +92,29 @@ keys and key doors have had no text since S223) and the first Essence (it
 waits on its cutscene, S220, and is taken before the two unused boss shots).
 The boss bar is gone since S215, so Gohmaraq's caption no longer points at
 it. `d2-glass-lens` and `d4-easttank-key` still MISS, as before.
+
+## S257: the 1.0 guide
+
+`node tools/oneshot/remap-guide.mjs 9a8bf8e` moved the route numbers to 1.0,
+then the whole run was re-captured (277 figures). Set by hand: the D1 switch
+room (puzzles chime now; it waits a fixed 20 frames), the Lens and Bombs
+chests (they wait on `g.dialogue.active` from the directive before: the world
+freezes during an item-get, so a frame count never arrives) and the Reefguard
+fight (240 frames in). `d4-easttank-key` still MISSes and keeps its picture.
+
+New: static shots and figures for the Parrots' Roost, the three business
+scrubs, the four letters, the Kelper's stake game, Under the Court, the
+Sounding Way, the Float Shaft, the Mirror Cell and the Penstock; numbered
+stitched maps of the three optional dungeons, which now have full
+walkthroughs. `tools/guide/rooms-list.mjs` is regenerated from map data.
+
+`tools/guide/rooms-index.mjs` (run before build.mjs) writes the "Every room
+in every dungeon" appendix between the ROOMS markers in guide.html straight
+from the room data: every room, its floor, chests, pickups, what solving it
+pays, boss/miniboss, puzzle pieces and foes, with rooms the walkthrough never
+names tagged "extra". shell.html gained a find box in the contents drawer and
+a back-to-top button. build.mjs now passes a class on `<figs class="...">`
+(it used to leave a classed `<figs>` unconverted, which closed the page div
+early and hid half the guide from the find box).
+
+Pipeline: capture.mjs -> annotate.mjs -> rooms-index.mjs -> build.mjs.

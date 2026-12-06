@@ -37,7 +37,7 @@ src = src.replace(/<fig\s+src="([^"]+)"(?:\s+alt="([^"]*)")?(?:\s+class="([^"]*)
   const a = (alt || cap.replace(/<[^>]+>/g, '')).replace(/"/g, '&quot;').trim();
   return `<figure class="shot${cls ? ' ' + cls : ''}"><button class="zoom" type="button" aria-label="Enlarge picture"><img src="${url}" width="${w}" height="${h}" alt="${a}" loading="lazy" decoding="async"></button>${cap.trim() ? `<figcaption>${cap.trim()}</figcaption>` : ''}</figure>`;
 });
-src = src.replace(/<figs>/g, '<div class="figs">').replace(/<\/figs>/g, '</div>');
+src = src.replace(/<figs( class="([^"]*)")?>/g, (_, __, c) => `<div class="figs${c ? ' ' + c : ''}">`).replace(/<\/figs>/g, '</div>');
 
 // Contents: every h2 (chapter) and h3 (section) that carries an id.
 const toc = [];
