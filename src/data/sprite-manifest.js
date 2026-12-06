@@ -97,6 +97,8 @@ export const REQUIRED_SPRITES = {
 
   // ---- pack: sprites-objects.js (GENERATED, tools/rip-objects.py) -----
   objectsRipped: [
+    // S256 tidy: drawn all along, never listed.
+    'o_statue_wood', 'o_statue_cistern', 'o_statue_coral', 'o_eyestatue',
     'o_chest', 'o_chest_open', 'o_chestbig', 'o_chestbig_open', 'o_sign',
     'o_torch', ...seq('o_torch_lit', 4),
     'o_block', 'o_switch_up', 'o_switch_down', 'o_iceblock',
@@ -130,6 +132,7 @@ export const REQUIRED_SPRITES = {
   shots: ['shot', 'shot_rock', 'shot_bubble', 'shot_beam', 'shot_spear', 'shot_orb', 'shot_ink'],
 
   npcs: [
+    'npc_fisher2',   // S256 tidy: the coast fisher, drawn all along, never listed
     'npc_villager', 'npc_villager2', 'npc_fisher', 'npc_child', 'npc_elder',
     'npc_shopkeeper', 'npc_farore_0', 'npc_farore_1', 'npc_farore_book', 'npc_maku', 'maku_face', 'npc_zelda',
     'maku_face_talk', 'maku_face_talk_b', 'maku_face_talk_g', 'maku_face_open', 'maku_face_open_b', 'maku_face_open_g',
@@ -179,6 +182,9 @@ export const REQUIRED_SPRITES = {
 
   // ---- pack: sprites-enemies.js ----------------------------------------
   enemies: [
+    // S256 tidy: drawn all along, never listed.
+    ...seq('beamos_e', 8), 'darknut_down0', 'darknut_down1', 'darknut_up0', 'darknut_up1', 'darknut_sword_s',
+    'leever_rise0', 'leever_rise1', 'pincer_body',
     // Cut by rip-enemies.py and unused since S165 (Seasons has no defeat pose:
     // an enemy dies in PART_ENEMY_DESTROYED's puff). Removing them is a ripper change.
     'darknut_death', 'jellyfish_death', 'leever_death', 'pincer_death', 'urchin_death', 'wizzrobe_death',

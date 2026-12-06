@@ -115,6 +115,9 @@ for (const [pack, names] of Object.entries(REQUIRED_SPRITES)) {
 // Extra sprites that nothing asks for usually mean a typo in a name.
 const requiredSet = new Set(allRequired());
 for (const name of registered) {
+  // A boss's palette-cycled frames (`boss_x_0@1`) are generated from a
+  // listed frame and stand or fall with it.
+  if (name.includes('@') && requiredSet.has(name.split('@')[0])) continue;
   if (!requiredSet.has(name)) {
     warn.push(`sprite '${name}' is registered but not in the manifest (typo, or add it to sprite-manifest.js)`);
   }
