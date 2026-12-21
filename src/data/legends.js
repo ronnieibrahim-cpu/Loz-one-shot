@@ -133,7 +133,7 @@ export function installLegends() {
   // seventeen-tile beach in the middle of it. A wood that floods has a mud
   // floor, which is what the marsh legend already says.
   registerLegend('wood', {
-    'g': 'grassDark', 'G': 'grassTuft', 'f': 'flowersDark',
+    'g': 'grassDark', 'G': 'grassTuftDk', 'f': 'flowersDark',
     '.': 'mud', ',': 'mud',
     'T': 'treeDark', 'P': 'treeDark',
     'b': 'bush', '#': 'cliffDk', '_': 'ledgeDk',

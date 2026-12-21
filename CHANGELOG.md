@@ -1,5 +1,23 @@
 # Oracle of Tides — changelog
 
+## 1.1 (December 2026)
+
+A review of the whole game against the cartridges' own maps, rendered from
+their data (session S258; pictures in `docs/briefs/s258/`).
+
+- **Cliffs are Seasons' cliffs.** Every wall outdoors has its lit lip, rock
+  face, rounded ends and stepped corners, each region in one rock.
+- **Shores are Seasons' shores.** Land meets water in the cartridge's
+  scalloped edge at every sea, where it was a straight cut.
+- **Cave mouths and the hollow tree** are the cartridge's own.
+- **Dungeons have a way in.** A mat, pillars and daylight inside every
+  dungeon's door; flickering torches on the walls of the five whose source
+  dungeon has them; doorways beveled in every kit, and walls that jut into a
+  room faced and cornered.
+- **Townsfolk watch Link.** Somebody standing still turns to face him as he
+  comes near, and faces front again when he goes.
+- **New proof.** `check-scenery`.
+
 ## 1.0 (December 2026)
 
 The game is complete: a new game plays from the title screen to Nereth, the

@@ -64,6 +64,8 @@ const RIPPERS = [
   ['rip-map.py',             'src/data/screens-map.js'],        // S177: the overworld and dungeon map screens and the dungeon name box, from both cartridges' graphics and maps
   ['rip-objects.py',         'src/data/sprites-objects.js'],    // S156: chests, sign, torches, push blocks, floor buttons, from Seasons' own room tiles
   ['rip-cube.py',            'src/data/sprites-cube.js'],       // S207: Ages' rolling colour cube, its rolls and palettes
+  ['rip-cliffs.py',          'src/data/tiles-cliffs.js'],       // S258: the overworld's cliff walls, shoreline and cave mouths, from Seasons' own tilesets
+  ['rip-dungeon-dress.py',   'src/data/tiles-dungeon-dress.js'], // S258: every dungeon's entrance mat and wall torches
   ['rip-ending.py',          'src/data/screens-ending.js'],     // S213: the credits sky, the credits lettering and THE END, from Seasons' own graphics
 ];
 // Verified by check-tilesets.mjs through its own --verify flag, and it emits a

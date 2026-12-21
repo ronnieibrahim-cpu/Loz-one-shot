@@ -29,7 +29,7 @@ import {
   LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES,
   FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES,
   BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES,
-  STANDER_SWAY_HOLD, SCRUB_NOTICE, SCRUB_RISE_FRAMES, SCRUB_SWAY_FRAMES, SCRUB_TALK_FRAMES,
+  STANDER_SWAY_HOLD, NPC_WATCH_DISTANCE, NPC_TURN_HOLD, SCRUB_NOTICE, SCRUB_RISE_FRAMES, SCRUB_SWAY_FRAMES, SCRUB_TALK_FRAMES,
   SCRUB_BUSH_UP, SCRUB_BUSH_TALK,
 } from '../data/feel.js';
 import { MAPS, getMap } from '../world/maps.js';
@@ -646,7 +646,7 @@ export class NPC extends Entity {
     // means "not in the room until the flag is set" (Game.spawnSpec), which
     // is right for a reward and wrong for the lighthouse keeper.
     this.afterFlag = o.afterFlag || null;
-    this.dir = o.dir || 'down';
+    this.dir = this.homeDir = o.dir || 'down';
     this.wander = !!o.wander;
     if (this.wander) this.avoidFlags = DRY_LAND;
     this.rate = o.rate || 22;
@@ -745,6 +745,24 @@ export class NPC extends Entity {
         else this.dir = this._wdir;
       }
     }
+    if (!this.wander && this.faceOnTalk && this.frames && this.frames.up) this.watchLink(game);
+  }
+
+  /** Someone standing still turns to face Link while he is close and faces
+   *  front again when he goes, no oftener than NPC_TURN_HOLD: Seasons'
+   *  npcFaceLinkAndAnimate (S258). Its distance is a diamond,
+   *  objectCheckLinkWithinDistance, and a dead diagonal counts as sideways. */
+  watchLink(game) {
+    if (this._turned > 0) { this._turned--; return; }
+    const pl = game.player;
+    if (!pl || game.dialogue.active) return;
+    const dx = pl.cx - this.cx, dy = pl.cy - this.cy;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const dir = ax + ay >= NPC_WATCH_DISTANCE ? this.homeDir
+      : ax >= ay ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    if (dir === this.dir) return;
+    this.dir = dir;
+    this._turned = NPC_TURN_HOLD;
   }
 
   /** Whether this entity's condition is met. `Giver` gates its handover on
@@ -779,7 +797,8 @@ export class NPC extends Entity {
   spriteName() {
     if (!this.frames) return this.sprite;
     const side = this.dir === 'left' || this.dir === 'right';
-    this.flipX = this.dir === 'left';
+    // Somebody drawn with no side view keeps facing front, not mirrored.
+    this.flipX = this.dir === 'left' && !!this.frames.side;
     const key = side ? 'side' : this.dir;
     const list = this.frames[key] || this.frames.down || [this.sprite];
     return list[Math.floor(this.frame / this.rate) % list.length];

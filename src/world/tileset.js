@@ -189,6 +189,10 @@ export function registerTiles(defs) {
       // `variants` — nothing the simulation can see moves.
       family: def.family || null,
       edgeArt: def.edgeArt || null,
+      // The cliff kit this tile's walls are drawn in (src/world/cliffs.js), and
+      // whether a wall beside this tile is cut flat rather than rounded off.
+      wall: def.wall || null,
+      cutsWall: !!def.cutsWall,
       // PROTOTYPE, land-vs-land fringes. A SECOND comparison axis: `family`
       // groups the same MASS (every land tile is 'shore', which is what lets
       // the water rim fire), so it cannot see grass meeting sand. `material`
@@ -335,6 +339,7 @@ export function blockRef(tileName) {
 
 const EMPTY = {
   name: '__missing', pal: 'stone', flags: 0, mask: 0, tide: null,
+  wall: null, cutsWall: false,
   anim: null, animRate: 10, over: false, push: null, belt: null, ledge: null, depth: 0,
 };
 

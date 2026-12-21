@@ -132,6 +132,22 @@ export function roomKeyAt(mapId, floor, x, y) {
   return occupancy(m).get(roomKey(floor, x, y)) || null;
 }
 
+/**
+ * The cell past a room's edge, as the map lays it out: { room, x, y } in the
+ * screen next door, or null off the map. Only drawing asks (cliffs.js), so it
+ * reads its own plain copy of the neighbour's grid and never brings a room
+ * into `_rooms` that nobody has walked into.
+ */
+function peerCell(m, room, x, y) {
+  const [cw, ch] = cellTiles(m);
+  const key = occupancy(m).get(roomKey(room.floor, room.rx + Math.floor(x / cw), room.ry + Math.floor(y / ch)));
+  if (!key) return null;
+  m._peers = m._peers || new Map();
+  let p = m._rooms.get(key) || m._peers.get(key);
+  if (!p) { p = new Room(m.roomDefs[key], key, m); m._peers.set(key, p); }
+  return { room: p, x: x + (room.rx - p.rx) * cw, y: y + (room.ry - p.ry) * ch };
+}
+
 /** Instantiate (and memoise) a Room. Returns null if that cell is empty. */
 export function getRoom(mapId, floor, x, y) {
   const m = MAPS.get(mapId);
@@ -146,6 +162,7 @@ export function getRoom(mapId, floor, x, y) {
   if (!r.music) r.music = m.music;
   if (!r.tint) r.tint = m.tint;
   if (m.dark && def.dark === undefined) r.dark = true;
+  if (r.outdoor) r.peer = (x, y) => peerCell(m, r, x, y);
   m._rooms.set(key, r);
   return r;
 }

@@ -41,6 +41,8 @@
 
 import { TILE, ROOM_W, ROOM_H, offscreen } from '../core/screen.js';
 import { tiles as tileSheet } from '../gfx/art.js';
+import { drawWall, drawShore, wallKit } from './cliffs.js';
+import { drawDressing } from './dressing.js';
 import { F, resolveTile, toggleState, getTileDef, artDef, tileArt, tileVariant, tileEdgeArt, blockRef, tileDefSolid } from './tileset.js';
 
 export const LEGENDS = new Map();
@@ -108,6 +110,12 @@ export class Room {
     }
     const legend = getLegend(def.legend || (mapDef && mapDef.legend));
     this.legend = legend;
+    const ln = def.legend || (mapDef && mapDef.legend);
+    this.legendName = typeof ln === 'string' ? ln : null;
+    // A map drawn as one country rather than as separate rooms: its walls and
+    // shores look across the seam into the next screen. See cliffs.js.
+    this.outdoor = !!(mapDef && mapDef.kind === 'overworld');
+    this.peer = null;
     this._floorSub = Room.floorSubFor(legend);
 
     // Size in screens, and the four derived extents everything else asks for.
@@ -492,10 +500,14 @@ export class Room {
       return n.ring === R || n.ringWall || !!(n.flags & F.DOOR);
     };
     const n = wall(x, y - 1), s = wall(x, y + 1), w = wall(x - 1, y), e = wall(x + 1, y);
-    // Where a wall ENDS, a kit that has them draws the block's own corner
-    // (Seasons' caves, $b4-$b7) rather than running the face to the edge.
-    if (!s) return (R.cSW && !w && e) ? R.cSW : (R.cSE && !e && w) ? R.cSE : R.N;
-    if (!n) return (R.cNW && !w && e) ? R.cNW : (R.cNE && !e && w) ? R.cNE : R.S;
+    // Where a wall ENDS, it is drawn with the block's own corner rather than
+    // running the face to the edge.
+    // The dungeons' own corners are the pieces their doorways are beveled with
+    // ($b4-$b7: Ancient Ruins room $539's two raised alcoves), so a kit with
+    // jambs has them already.
+    const cSW = R.cSW || R.jNE, cSE = R.cSE || R.jNW, cNW = R.cNW || R.jSE, cNE = R.cNE || R.jSW;
+    if (!s) return (cSW && !w && e) ? cSW : (cSE && !e && w) ? cSE : R.N;
+    if (!n) return (cNW && !w && e) ? cNW : (cNE && !e && w) ? cNE : R.S;
     if (!e) return R.W;
     if (!w) return R.E;
     if (!wall(x + 1, y + 1)) return R.TL;
@@ -518,7 +530,14 @@ export class Room {
    * up instead of assuming it matched.
    */
   palFor(d, art) {
+    // A cave mouth, a crack and a ledge are cut out of the region's own rock,
+    // so out of doors they are drawn in the same colours as the wall they are
+    // cut from (cliffs.js).
+    if (this.outdoor && ((d.family === 'cliff' && !d.wall) || d.ledge)) return wallKit(this, d)[0];
     if (art === d.name) return d.pal;
+    // A scatter variant is the SAME ground with a tuft on it. Looking up the
+    // variant tile's own palette put squares of daylight lawn in the dark wood.
+    if (d.variants && d.variants.includes(art)) return d.pal;
     const sub = artDef(art);
     return sub ? sub.pal : d.pal;
   }
@@ -526,22 +545,8 @@ export class Room {
   /**
    * The tiledef and palette to draw an ANIMATED cell with.
    *
-   * `artAt`'s edge/corner substitution used to be applied to the static path
-   * only: an animated tile (water, lava, torches) skips straight into
-   * `animCells` in `render` below and `drawAnim` painted it with
-   * `tileArt(c.def, frame)` — the cell's OWN tiledef, never consulting
-   * `artAt` at all. That silently dropped `edgeArt` on every animated tile,
-   * which is exactly the shoreline rim's blocker: water is animated, so a
-   * `waterS` tile that borders land never asked whether it should draw its
-   * rim piece instead of its ordinary sparkle.
-   *
-   * The fix resolves the substitution against the SUBSTITUTED art's own
-   * tiledef, not the cell's. If `artAt` names a different tile than `d` and
-   * that tile itself declares `anim` (the rim pieces do — three frames each,
-   * matching water's own), `tileArt` walks ITS frames instead of `d`'s; if it
-   * has no `anim` (a plain substitution like `bankEdgeS`), `tileArt` falls
-   * back to that tile's own `name` and draws it static, exactly as the
-   * un-animated `artAt` path already does for `bankEdgeS` today.
+   * `artAt`'s edge substitution may name another tile, and that tile's own
+   * `anim` and palette are the ones to draw with, not this cell's.
    *
    * Called once per cache rebuild (`render`/`renderAt` refresh `animCells`
    * only when the cache is dirty), never per frame — the neighbour lookup
@@ -862,6 +867,12 @@ export class Room {
     return this._groundCensus;
   }
 
+  /** Plain dry ground out of doors, which has a scalloped edge at the water. */
+  shoreGround(d) {
+    return this.outdoor && !d.anim && !d.over
+      && !(d.flags & (F.VOID | F.SOLID | F.WARP | F.WET | F.PIT | F.GAP));
+  }
+
   /** Render (and cache) the static tile layer for a tide level or field. */
   render(tide, frame) {
     if (!this._cache) this._cache = offscreen(this.pw, this.ph);
@@ -891,7 +902,9 @@ export class Room {
             // the game would stand on the one unvaried cell and re-draw the
             // grid this exists to remove.
             tileSheet.draw(ctx, tileVariant(u, this.key, x, y), x * TILE, y * TILE, { pal: u.pal });
+            if (this.shoreGround(u)) drawShore(ctx, this, x, y, tide, u.pal);
           }
+          if (d.wall) { drawWall(ctx, this, d, x, y, tide); continue; }
           if (d.over) { this.overCells.push({ x, y, def: d }); continue; }
           if (d.anim) {
             const a = this.animArtAt(d, x, y, tide);
@@ -927,6 +940,8 @@ export class Room {
           {
             const art = this.artAt(d, x, y, tide);
             tileSheet.draw(ctx, art, x * TILE, y * TILE, { pal: this.palFor(d, art) });
+            if (!d.underArt && this.shoreGround(d)) drawShore(ctx, this, x, y, tide, d.pal);
+            drawDressing(ctx, this, d, x, y, tide, this.animCells);
           }
         }
       }
@@ -976,7 +991,9 @@ export class Room {
           if (d.underArt) {
             const u = this.underGround(d, x, y, tide);
             tileSheet.draw(ctx, tileVariant(u, this.key, x, y), x * TILE, y * TILE, { pal: u.pal });
+            if (this.shoreGround(u)) drawShore(ctx, this, x, y, tide, u.pal);
           }
+          if (d.wall) { drawWall(ctx, this, d, x, y, tide); continue; }
           if (d.big || d.quad) { quadCells.push({ x, y, def: d }); continue; }
           // Same hash as `render`, or the Lens's preview of the room would
           // draw a DIFFERENT field of grass from the room behind it. Routed
@@ -990,6 +1007,8 @@ export class Room {
             } else {
               const art = this.artAt(d, x, y, tide);
               tileSheet.draw(ctx, art, x * TILE, y * TILE, { pal: this.palFor(d, art) });
+              if (!d.underArt && this.shoreGround(d)) drawShore(ctx, this, x, y, tide, d.pal);
+              drawDressing(ctx, this, d, x, y, tide, null);
             }
           }
         }

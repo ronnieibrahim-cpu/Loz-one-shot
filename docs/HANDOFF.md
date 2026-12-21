@@ -6097,6 +6097,19 @@ same file, which is exactly the kind of contradiction that starts a second
 implementation. **When two statements in these docs disagree about what is
 done, stop and check the repository rather than picking one.**
 
+### Compare whole rooms, not tiles (S258)
+
+Two hundred sessions of tile-by-tile extraction left cliffs with no ends,
+shores with no edge and dungeons with no doormat, because every single tile
+matched its source. What was missing was BETWEEN tiles. Rendering the
+cartridge's own rooms from oracles-disasm beside ours found all of it in an
+hour. A prop's `underArt` is swapped for the room's ground at draw time; a
+second layer of the same picture needs `underExact: true` or a path shows
+through it.
+
+Do not `git stash` for a before-picture while a checker run is going: it reads
+the files live. Take "before" pictures first.
+
 ## Verification harnesses
 
 **Five of these are now committed**, and that is a deliberate reversal. The

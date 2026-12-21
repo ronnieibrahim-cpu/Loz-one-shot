@@ -1669,6 +1669,15 @@ export const STANDER_SWAY_HOLD = 16;
 
 // THE BUSINESS SCRUB (S256): Seasons' INTERAC_BUSINESS_SCRUB, read off
 // businessScrub.s and interactionceAnimations (interactionAnimations.s).
+/** px — how near (|dx| + |dy|) Link comes before somebody standing still turns
+ *  to look at him. derived: oracles-disasm code/bank0.s npcFaceLinkAndAnimate,
+ *  `ld c,$28` into objectCheckLinkWithinDistance. */
+export const NPC_WATCH_DISTANCE = 40;
+
+/** f — and how long before they will turn again. derived: the same routine,
+ *  `ld a,30` into the counter it waits on. */
+export const NPC_TURN_HOLD = 30;
+
 /** px — he pops up when |dx| + |dy| from Link is under this. derived:
  *  objectCheckLinkWithinDistance with c = $20 (bank0.s), which takes |dy|
  *  off c before it compares |dx|, so the reach is a diamond, not a square. */
@@ -2129,6 +2138,11 @@ export const FLOAT_FOOT_DY = 5;
  *  commonCode.s ecom_updateMovingPlatform the same, from
  *  enemyConveyorTilesTable. */
 export const BELT_SPEED = 128;
+
+/** f — how long a wall torch holds each step of its flame. derived:
+ *  oracles-disasm data/seasons/animationData.s, the animation behind metatiles
+ *  $bc-$bf (tilesets $36-$3c), `.db $0f` a step, six steps. */
+export const WALL_TORCH_ANIM_RATE = 15;
 
 /** f — how long a belt holds each of its four steps. derived: oracles-disasm
  *  data/seasons/animationData.s, the Ancient Ruins' conveyor animation

@@ -3200,6 +3200,15 @@ const STANDER_SWAY_HOLD = 16;
 
 // THE BUSINESS SCRUB (S256): Seasons' INTERAC_BUSINESS_SCRUB, read off
 // businessScrub.s and interactionceAnimations (interactionAnimations.s).
+/** px — how near (|dx| + |dy|) Link comes before somebody standing still turns
+ *  to look at him. derived: oracles-disasm code/bank0.s npcFaceLinkAndAnimate,
+ *  `ld c,$28` into objectCheckLinkWithinDistance. */
+const NPC_WATCH_DISTANCE = 40;
+
+/** f — and how long before they will turn again. derived: the same routine,
+ *  `ld a,30` into the counter it waits on. */
+const NPC_TURN_HOLD = 30;
+
 /** px — he pops up when |dx| + |dy| from Link is under this. derived:
  *  objectCheckLinkWithinDistance with c = $20 (bank0.s), which takes |dy|
  *  off c before it compares |dx|, so the reach is a diamond, not a square. */
@@ -3660,6 +3669,11 @@ const FLOAT_FOOT_DY = 5;
  *  commonCode.s ecom_updateMovingPlatform the same, from
  *  enemyConveyorTilesTable. */
 const BELT_SPEED = 128;
+
+/** f — how long a wall torch holds each step of its flame. derived:
+ *  oracles-disasm data/seasons/animationData.s, the animation behind metatiles
+ *  $bc-$bf (tilesets $36-$3c), `.db $0f` a step, six steps. */
+const WALL_TORCH_ANIM_RATE = 15;
 
 /** f — how long a belt holds each of its four steps. derived: oracles-disasm
  *  data/seasons/animationData.s, the Ancient Ruins' conveyor animation
@@ -4849,6 +4863,8 @@ __exports["BOSS_EXPLOSION_HOLDS"] = BOSS_EXPLOSION_HOLDS;
 __exports["BOSS_MUSIC_RESUME_FRAMES"] = BOSS_MUSIC_RESUME_FRAMES;
 __exports["FARORE_SWAY_HOLD"] = FARORE_SWAY_HOLD;
 __exports["STANDER_SWAY_HOLD"] = STANDER_SWAY_HOLD;
+__exports["NPC_WATCH_DISTANCE"] = NPC_WATCH_DISTANCE;
+__exports["NPC_TURN_HOLD"] = NPC_TURN_HOLD;
 __exports["SCRUB_NOTICE"] = SCRUB_NOTICE;
 __exports["SCRUB_RISE_FRAMES"] = SCRUB_RISE_FRAMES;
 __exports["SCRUB_SWAY_FRAMES"] = SCRUB_SWAY_FRAMES;
@@ -4938,6 +4954,7 @@ __exports["BELLOWS_WHEEL_COAST"] = BELLOWS_WHEEL_COAST;
 __exports["FLOAT_SPEED"] = FLOAT_SPEED;
 __exports["FLOAT_FOOT_DY"] = FLOAT_FOOT_DY;
 __exports["BELT_SPEED"] = BELT_SPEED;
+__exports["WALL_TORCH_ANIM_RATE"] = WALL_TORCH_ANIM_RATE;
 __exports["BELT_ANIM_RATE"] = BELT_ANIM_RATE;
 __exports["BELT_FOOT_DY"] = BELT_FOOT_DY;
 __exports["REEFSEED_GROW_FRAMES"] = REEFSEED_GROW_FRAMES;
@@ -6757,6 +6774,10 @@ function registerTiles(defs) {
       // `variants` — nothing the simulation can see moves.
       family: def.family || null,
       edgeArt: def.edgeArt || null,
+      // The cliff kit this tile's walls are drawn in (src/world/cliffs.js), and
+      // whether a wall beside this tile is cut flat rather than rounded off.
+      wall: def.wall || null,
+      cutsWall: !!def.cutsWall,
       // PROTOTYPE, land-vs-land fringes. A SECOND comparison axis: `family`
       // groups the same MASS (every land tile is 'shore', which is what lets
       // the water rim fire), so it cannot see grass meeting sand. `material`
@@ -6903,6 +6924,7 @@ function blockRef(tileName) {
 
 const EMPTY = {
   name: '__missing', pal: 'stone', flags: 0, mask: 0, tide: null,
+  wall: null, cutsWall: false,
   anim: null, animRate: 10, over: false, push: null, belt: null, ledge: null, depth: 0,
 };
 
@@ -13255,6 +13277,1039 @@ __exports["drawScreen"] = drawScreen;
 __exports["drawObject"] = drawObject;
 });
 
+/* ===== src/world/cliffs.js ===== */
+__define("world/cliffs.js", function (__exports, __require) {
+// Cliff walls and shorelines, the way Oracle of Seasons draws them.
+//
+// A PICTURE AND NOTHING ELSE. Nothing here says what is solid or wet: a wall
+// is a cell whose tiledef names a `wall` kit, water is F.WET, and this only
+// chooses which of the cartridge's own pieces (src/data/tiles-cliffs.js, cut
+// by tools/rip-cliffs.py) to draw there. Collision never asks.
+//
+// HOW THE CARTRIDGE DRAWS A CLIFF. The ground north of a wall is the high
+// ground. A coloured LIP runs along the wall's top edge, the rock FACE hangs
+// below it, and wherever the wall stops the pieces are rounded off: the lip
+// has a black cap, the face a curved side and a curved foot. Where the top
+// edge steps down by a row the lip turns, runs down the side and turns back.
+// Every one of those is a metatile whose left half says what the left side
+// does and whose right half says what the right side does, so a cell here is
+// two halves chosen separately.
+//
+// The room's edge is not an end. The next screen's grid is asked (`peer`), so
+// a wall that stops at a screen boundary is capped there and one that carries
+// on is not.
+
+const { tiles: tileSheet } = __require("gfx/art.js");
+const { F, tileArt, tileVariant } = __require("world/tileset.js");
+
+const TILE = 16;
+
+/** Which two palettes a kit is drawn in: [face, lip]. */
+const WALL_KITS = {
+  spring: ['clFaceSpring', 'clLipSpring'],
+  tarm: ['clFaceTarm', 'clLipSpring'],
+  talus: ['clFaceTalus', 'clLipAges'],
+  ridge: ['clFaceRidge', 'clLipAges'],
+  night: ['clFaceNight', 'clLipNight'],
+  coral: ['clFaceCoral', 'clLipSpring'],
+};
+
+// A region's walls are one rock, whichever legend character laid them: the
+// Cliffs of Kell place three of the old wall tiles side by side.
+const LEGEND_KIT = {
+  cliffs: 'talus', reef: 'talus', marsh: 'tarm', bogSteps: 'tarm', wood: 'tarm',
+  salt: 'ridge', abyss: 'night', coral: 'coral', dunes: 'spring',
+};
+
+/** The kit a wall cell of this room is drawn in. */
+function wallKit(room, d) {
+  const l = room.legendName && LEGEND_KIT[room.legendName];
+  return WALL_KITS[l || d.wall] || WALL_KITS.spring;
+}
+
+/** The tile at (x, y), looking into the neighbouring screen past an edge. */
+function at(room, x, y, tide) {
+  if (room.inBounds(x, y)) return room.tile(x, y, tide);
+  const p = room.peer ? room.peer(x, y) : null;
+  // A plain level for the neighbour: an Anchor's bite is this room's own.
+  const lv = typeof tide === 'number' ? tide : tide.level;
+  return p ? p.room.tile(p.x, p.y, lv) : null;
+}
+
+// What a neighbour is to a wall: more wall, something the wall is cut flat
+// for (a stair, a ledge, a gate, a fall), or open ground.
+const WALL = 1, CUT = 2, OPEN = 0;
+function kind(room, x, y, tide) {
+  const d = at(room, x, y, tide);
+  if (!d) return WALL;                       // the edge of the world carries on
+  if (d.wall || d.family === 'cliff') return WALL;
+  if (d.ledge || d.cutsWall || (d.flags & F.WARP)) return CUT;
+  return OPEN;
+}
+
+/**
+ * Is the open ground at (sx, y) beside wall column x HIGH ground — does it
+ * stand on top of a wall a few rows further down, with column x wall all the
+ * way there? Then the lip runs down between them; otherwise the wall ends.
+ */
+function high(room, x, sx, y, tide) {
+  for (let k = 1; k <= 8; k++) {
+    if (kind(room, x, y + k, tide) !== WALL) return false;
+    if (kind(room, sx, y + k, tide) === WALL) return true;
+  }
+  return false;
+}
+
+/** The metatile whose left (or right) half draws that side of a wall cell. */
+function half(room, x, y, side, tide) {
+  const sx = x + side, L = side < 0;
+  const top = kind(room, x, y - 1, tide) !== WALL;
+  const foot = kind(room, x, y + 1, tide) !== WALL;
+  const n = kind(room, sx, y, tide);
+  if (top) {
+    if (n === WALL) return '40';
+    if (n === CUT) return L ? '57' : '58';
+    if (high(room, x, sx, y, tide)) return L ? '43' : '42';
+    return foot ? (L ? '55' : '56') : (L ? '35' : '36');
+  }
+  if (n === WALL) {
+    // The neighbour's lip starts here, a step below ours.
+    const step = kind(room, sx, y - 1, tide) !== WALL && high(room, x, sx, y - 1, tide);
+    return step ? (L ? '44' : '41') : '54';
+  }
+  if (n === CUT) return '54';
+  if (high(room, x, sx, y, tide)) return L ? '53' : '52';
+  return foot ? (L ? '50' : '51') : (L ? '45' : '46');
+}
+
+function blitHalf(ctx, name, pal, right, px, py) {
+  if (!tileSheet.has(name)) return;
+  ctx.drawImage(tileSheet.bake(name, pal), right ? 8 : 0, 0, 8, TILE, px + (right ? 8 : 0), py, 8, TILE);
+}
+
+/** The ground showing at a wall's rounded corners: what stands beside it. */
+function groundBeside(room, x, y, tide) {
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+    const d = at(room, x + dx, y + dy, tide);
+    if (!d || d.wall || d.underArt || d.over || d.quad || d.big) continue;
+    if ((d.flags & (F.VOID | F.WARP)) || ((d.flags & F.SOLID) && !(d.flags & F.WET))) continue;
+    return d;
+  }
+  return room.groundCensus(tide).dominant;
+}
+
+/** The two metatiles a wall cell is drawn from: [its left half, its right]. */
+function wallHalves(room, x, y, tide) {
+  const l = half(room, x, y, -1, tide), r = half(room, x, y, 1, tide);
+  // A face one tile wide has a metatile of its own.
+  if (l === '45' && r === '46') return ['6b', '6b'];
+  if (l === '50' && r === '51') return ['6c', '6c'];
+  return [l, r];
+}
+
+/** Draw one wall cell. */
+function drawWall(ctx, room, d, x, y, tide) {
+  const [face, lip] = wallKit(room, d);
+  const px = x * TILE, py = y * TILE;
+  const g = groundBeside(room, x, y, tide);
+  if (g) tileSheet.draw(ctx, g.anim ? tileArt(g, 0) : tileVariant(g, room.key, x, y), px, py, { pal: g.pal });
+  const [l, r] = wallHalves(room, x, y, tide);
+  blitHalf(ctx, 'clF_' + l, face, false, px, py);
+  blitHalf(ctx, 'clF_' + r, face, true, px, py);
+  blitHalf(ctx, 'clL_' + l, lip, false, px, py);
+  blitHalf(ctx, 'clL_' + r, lip, true, px, py);
+}
+
+/**
+ * The scalloped edge of dry ground where it meets the sea, over a ground cell
+ * already drawn in palette `pal`. The cartridge draws it on the LAND, one 8x8
+ * quarter at a time, and so does this.
+ */
+function drawShore(ctx, room, x, y, tide, pal) {
+  const wet = (nx, ny) => {
+    const d = at(room, nx, ny, tide);
+    return !!d && !!(d.flags & F.WET) && !!d.anim;
+  };
+  const u = wet(x, y - 1), b = wet(x, y + 1), l = wet(x - 1, y), r = wet(x + 1, y);
+  if (!(u || b || l || r)) return;
+  const quarter = (v, h, corner, vert, side, qx, qy) => {
+    const m = v && h ? corner : v ? vert : h ? side : null;
+    if (!m) return;
+    ctx.drawImage(tileSheet.bake('shF_' + m, pal), qx * 8, qy * 8, 8, 8,
+      x * TILE + qx * 8, y * TILE + qy * 8, 8, 8);
+  };
+  quarter(u, l, '05', '06', '08', 0, 0);
+  quarter(u, r, '07', '06', '09', 1, 0);
+  quarter(b, l, '0a', '0b', '08', 0, 1);
+  quarter(b, r, '0c', '0b', '09', 1, 1);
+}
+__exports["WALL_KITS"] = WALL_KITS;
+__exports["wallKit"] = wallKit;
+__exports["wallHalves"] = wallHalves;
+__exports["drawWall"] = drawWall;
+__exports["drawShore"] = drawShore;
+});
+
+/* ===== src/data/tiles-dungeon-dress.js ===== */
+__define("data/tiles-dungeon-dress.js", function (__exports, __require) {
+// GENERATED by tools/rip-dungeon-dress.py — do not edit by hand.
+//
+// The entrance mats and wall torches of Oracle of Seasons' and Ages' dungeons,
+// from their own tilesets: Stewmath's oracles-disasm, in
+// assets/objects/oracles-disasm/. The original artwork is Nintendo's and
+// Capcom's. Fan-work only.
+//
+//   Grotto   the Sword & Shield Maze, ice half
+//   Coral    the Explorer's Crypt
+//   Bog      the Poison Moth's Lair
+//   Cistern  the Dancing Dragon Dungeon
+//   Wood     the Ancient Ruins
+//   Abyss    the Sword & Shield Maze, fire half
+//   Salt     the Hero's Cave
+//   Eyrie    Snake's Remains
+//   Palace   Mermaid's Cave
+//
+// A cell is a list of [art, palette] layers, laid over one another.
+
+const DRESS_PALETTES = {
+  ddGrotto4: ['#7394c6', '#5273a5', '#315284', '#000000'],
+  ddGrotto5: ['#ffff8c', '#b5a531', '#5a5200', '#000000'],
+  ddGrotto6: ['#ffff8c', '#ff7bff', '#84296b', '#000000'],
+  ddCoral4: ['#9484a5', '#736384', '#4a395a', '#000000'],
+  ddCoral5: ['#ffff8c', '#73b55a', '#215a00', '#000000'],
+  ddCoral6: ['#ffff8c', '#cea518', '#635200', '#000000'],
+  ddFlame: ['#6b0829', '#ef0818', '#ffd68c', '#000000'],
+  ddBog4: ['#b5c652', '#7b8c08', '#425218', '#000000'],
+  ddBog5: ['#ffff8c', '#d68c39', '#944a29', '#000000'],
+  ddBog6: ['#ffff8c', '#ad5a94', '#7b215a', '#000000'],
+  ddCistern4: ['#73bd00', '#4a7b00', '#184a00', '#000000'],
+  ddCistern5: ['#ffff8c', '#5a8cbd', '#004284', '#000000'],
+  ddCistern6: ['#ffff8c', '#d684bd', '#84296b', '#000000'],
+  ddWood3: ['#b58c42', '#8c5a00', '#4a2100', '#000000'],
+  ddWood4: ['#c6b518', '#9c7b08', '#5a4a00', '#000000'],
+  ddWood5: ['#ffff8c', '#9c7bc6', '#523173', '#000000'],
+  ddWood6: ['#ffff8c', '#ce6363', '#a52121', '#000000'],
+  ddAbyss4: ['#cebd8c', '#737b39', '#633973', '#000000'],
+  ddAbyss5: ['#ffff8c', '#94a529', '#4a4229', '#000000'],
+  ddAbyss6: ['#ffff8c', '#7ba5b5', '#293163', '#000000'],
+  ddSalt4: ['#948c84', '#735a73', '#4a315a', '#000000'],
+  ddSalt5: ['#ffff8c', '#d642ff', '#8c004a', '#000000'],
+  ddSalt6: ['#ffff8c', '#e79400', '#9c4210', '#000000'],
+  ddEyrie4: ['#c67bb5', '#944a8c', '#63185a', '#000000'],
+  ddEyrie5: ['#ffff8c', '#ffa500', '#943900', '#000000'],
+  ddEyrie6: ['#ffff8c', '#d65a52', '#8c1818', '#000000'],
+  ddPalace3: ['#739cd6', '#427394', '#104a5a', '#000000'],
+  ddPalace5: ['#d6e7b5', '#b5b563', '#6b6321', '#000000'],
+  ddPalace6: ['#bddeff', '#5a7bbd', '#003184', '#000000'],
+};
+
+/** The two flames against each wall, every step of their animation. */
+const TORCH_FLAMES = {
+  N: ['ddFlameN0', 'ddFlameN1', 'ddFlameN2', 'ddFlameN3', 'ddFlameN2', 'ddFlameN1'],
+  E: ['ddFlameE0', 'ddFlameE1', 'ddFlameE2', 'ddFlameE3', 'ddFlameE2', 'ddFlameE1'],
+  S: ['ddFlameS0', 'ddFlameS1', 'ddFlameS2', 'ddFlameS3', 'ddFlameS2', 'ddFlameS1'],
+  W: ['ddFlameW0', 'ddFlameW1', 'ddFlameW2', 'ddFlameW3', 'ddFlameW2', 'ddFlameW1'],
+};
+
+/** theme -> its mat (three rows of three cells, the last the doorway and its
+ *  pillars) and the sockets its torches stand in, or null where it hangs none. */
+const DRESS = {
+  Grotto: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddGrotto5'], ['ddGrotto_e0_6', 'ddGrotto6']], [['ddGrotto_e1_5', 'ddGrotto5'], ['ddGrotto_e1_6', 'ddGrotto6']], [['ddGrotto_e2_5', 'ddGrotto5'], ['ddGrotto_e2_6', 'ddGrotto6']]],
+      [[['ddGrotto_e3_4', 'ddGrotto4'], ['ddGrotto_e3_5', 'ddGrotto5'], ['ddGrotto_e3_6', 'ddGrotto6']], [['ddGrotto_e4_5', 'ddGrotto5']], [['ddGrotto_e3_4', 'ddGrotto4'], ['ddGrotto_e5_5', 'ddGrotto5'], ['ddGrotto_e5_6', 'ddGrotto6']]],
+      [[['ddGrotto_e6_4', 'ddGrotto4']], [['ddGrotto_00_6', 'ddGrotto6']], [['ddGrotto_e6_4', 'ddGrotto4']]],
+    ],
+    sockets: null,
+  },
+  Coral: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddCoral5'], ['ddGrotto_e0_6', 'ddCoral6']], [['ddGrotto_e1_5', 'ddCoral5'], ['ddGrotto_e1_6', 'ddCoral6']], [['ddGrotto_e2_5', 'ddCoral5'], ['ddGrotto_e2_6', 'ddCoral6']]],
+      [[['ddGrotto_e3_4', 'ddCoral4'], ['ddGrotto_e3_5', 'ddCoral5'], ['ddGrotto_e3_6', 'ddCoral6']], [['ddGrotto_e4_5', 'ddCoral5']], [['ddGrotto_e3_4', 'ddCoral4'], ['ddGrotto_e5_5', 'ddCoral5'], ['ddGrotto_e5_6', 'ddCoral6']]],
+      [[['ddGrotto_e6_4', 'ddCoral4']], [['ddGrotto_00_6', 'ddCoral6']], [['ddGrotto_e6_4', 'ddCoral4']]],
+    ],
+    sockets: null,
+  },
+  Bog: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddBog5'], ['ddGrotto_e0_6', 'ddBog6']], [['ddGrotto_e1_5', 'ddBog5'], ['ddGrotto_e1_6', 'ddBog6']], [['ddGrotto_e2_5', 'ddBog5'], ['ddGrotto_e2_6', 'ddBog6']]],
+      [[['ddGrotto_e3_4', 'ddBog4'], ['ddGrotto_e3_5', 'ddBog5'], ['ddGrotto_e3_6', 'ddBog6']], [['ddGrotto_e4_5', 'ddBog5']], [['ddGrotto_e3_4', 'ddBog4'], ['ddGrotto_e5_5', 'ddBog5'], ['ddGrotto_e5_6', 'ddBog6']]],
+      [[['ddGrotto_e6_4', 'ddBog4']], [['ddGrotto_00_6', 'ddBog6']], [['ddGrotto_e6_4', 'ddBog4']]],
+    ],
+    sockets: {'N': ['ddBog_bc', 'ddBog4'], 'E': ['ddBog_bd', 'ddBog4'], 'S': ['ddBog_be', 'ddBog4'], 'W': ['ddBog_bf', 'ddBog4']},
+  },
+  Cistern: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddCistern5'], ['ddGrotto_e0_6', 'ddCistern6']], [['ddGrotto_e1_5', 'ddCistern5'], ['ddGrotto_e1_6', 'ddCistern6']], [['ddGrotto_e2_5', 'ddCistern5'], ['ddGrotto_e2_6', 'ddCistern6']]],
+      [[['ddGrotto_e3_4', 'ddCistern4'], ['ddGrotto_e3_5', 'ddCistern5'], ['ddGrotto_e3_6', 'ddCistern6']], [['ddGrotto_e4_5', 'ddCistern5']], [['ddGrotto_e3_4', 'ddCistern4'], ['ddGrotto_e5_5', 'ddCistern5'], ['ddGrotto_e5_6', 'ddCistern6']]],
+      [[['ddGrotto_e6_4', 'ddCistern4']], [['ddGrotto_00_6', 'ddCistern6']], [['ddGrotto_e6_4', 'ddCistern4']]],
+    ],
+    sockets: {'N': ['ddBog_bc', 'ddCistern4'], 'E': ['ddBog_bd', 'ddCistern4'], 'S': ['ddBog_be', 'ddCistern4'], 'W': ['ddBog_bf', 'ddCistern4']},
+  },
+  Wood: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddWood5'], ['ddGrotto_e0_6', 'ddWood6']], [['ddGrotto_e1_5', 'ddWood5'], ['ddGrotto_e1_6', 'ddWood6']], [['ddGrotto_e2_5', 'ddWood5'], ['ddGrotto_e2_6', 'ddWood6']]],
+      [[['ddGrotto_e3_4', 'ddWood4'], ['ddWood_e3_5', 'ddWood5'], ['ddGrotto_e3_6', 'ddWood6']], [['ddGrotto_e4_5', 'ddWood5']], [['ddGrotto_e3_4', 'ddWood4'], ['ddGrotto_e5_5', 'ddWood5'], ['ddGrotto_e5_6', 'ddWood6']]],
+      [[['ddGrotto_e6_4', 'ddWood4']], [['ddGrotto_00_6', 'ddWood6']], [['ddGrotto_e6_4', 'ddWood4']]],
+    ],
+    sockets: {'N': ['ddBog_bc', 'ddWood3'], 'E': ['ddBog_bd', 'ddWood3'], 'S': ['ddBog_be', 'ddWood3'], 'W': ['ddBog_bf', 'ddWood3']},
+  },
+  Abyss: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddAbyss5'], ['ddGrotto_e0_6', 'ddAbyss6']], [['ddGrotto_e1_5', 'ddAbyss5'], ['ddGrotto_e1_6', 'ddAbyss6']], [['ddGrotto_e2_5', 'ddAbyss5'], ['ddGrotto_e2_6', 'ddAbyss6']]],
+      [[['ddGrotto_e3_4', 'ddAbyss4'], ['ddGrotto_e3_5', 'ddAbyss5'], ['ddGrotto_e3_6', 'ddAbyss6']], [['ddGrotto_e4_5', 'ddAbyss5']], [['ddGrotto_e3_4', 'ddAbyss4'], ['ddGrotto_e5_5', 'ddAbyss5'], ['ddGrotto_e5_6', 'ddAbyss6']]],
+      [[['ddGrotto_e6_4', 'ddAbyss4']], [['ddGrotto_00_6', 'ddAbyss6']], [['ddGrotto_e6_4', 'ddAbyss4']]],
+    ],
+    sockets: null,
+  },
+  Salt: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddSalt5'], ['ddGrotto_e0_6', 'ddSalt6']], [['ddGrotto_e1_5', 'ddSalt5'], ['ddGrotto_e1_6', 'ddSalt6']], [['ddGrotto_e2_5', 'ddSalt5'], ['ddGrotto_e2_6', 'ddSalt6']]],
+      [[['ddGrotto_e3_4', 'ddSalt4'], ['ddGrotto_e3_5', 'ddSalt5'], ['ddGrotto_e3_6', 'ddSalt6']], [['ddGrotto_e4_5', 'ddSalt5']], [['ddGrotto_e3_4', 'ddSalt4'], ['ddGrotto_e5_5', 'ddSalt5'], ['ddGrotto_e5_6', 'ddSalt6']]],
+      [[['ddGrotto_e6_4', 'ddSalt4']], [['ddGrotto_00_6', 'ddSalt6']], [['ddGrotto_e6_4', 'ddSalt4']]],
+    ],
+    sockets: {'N': ['ddBog_bc', 'ddSalt6'], 'E': ['ddBog_bd', 'ddSalt6'], 'S': ['ddBog_be', 'ddSalt6'], 'W': ['ddBog_bf', 'ddSalt6']},
+  },
+  Eyrie: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddEyrie5'], ['ddGrotto_e0_6', 'ddEyrie6']], [['ddGrotto_e1_5', 'ddEyrie5'], ['ddGrotto_e1_6', 'ddEyrie6']], [['ddGrotto_e2_5', 'ddEyrie5'], ['ddGrotto_e2_6', 'ddEyrie6']]],
+      [[['ddGrotto_e3_4', 'ddEyrie4'], ['ddGrotto_e3_5', 'ddEyrie5'], ['ddGrotto_e3_6', 'ddEyrie6']], [['ddGrotto_e4_5', 'ddEyrie5']], [['ddGrotto_e3_4', 'ddEyrie4'], ['ddGrotto_e5_5', 'ddEyrie5'], ['ddGrotto_e5_6', 'ddEyrie6']]],
+      [[['ddGrotto_e6_4', 'ddEyrie4']], [['ddGrotto_00_6', 'ddEyrie6']], [['ddGrotto_e6_4', 'ddEyrie4']]],
+    ],
+    sockets: {'N': ['ddBog_bc', 'ddEyrie4'], 'E': ['ddBog_bd', 'ddEyrie4'], 'S': ['ddBog_be', 'ddEyrie4'], 'W': ['ddBog_bf', 'ddEyrie4']},
+  },
+  Palace: {
+    mat: [
+      [[['ddGrotto_e0_5', 'ddPalace5'], ['ddGrotto_e0_6', 'ddPalace6']], [['ddGrotto_e1_5', 'ddPalace5'], ['ddGrotto_e1_6', 'ddPalace6']], [['ddGrotto_e2_5', 'ddPalace5'], ['ddGrotto_e2_6', 'ddPalace6']]],
+      [[['ddGrotto_e3_4', 'ddPalace3'], ['ddGrotto_e3_5', 'ddPalace5'], ['ddGrotto_e3_6', 'ddPalace6']], [['ddGrotto_e4_5', 'ddPalace5']], [['ddGrotto_e3_4', 'ddPalace3'], ['ddGrotto_e5_5', 'ddPalace5'], ['ddGrotto_e5_6', 'ddPalace6']]],
+      [[['ddPalace_e6_3', 'ddPalace3']], [['ddGrotto_00_6', 'ddPalace5']], [['ddPalace_e6_3', 'ddPalace3']]],
+    ],
+    sockets: null,
+  },
+};
+
+const DRESS_ART = {
+  ddGrotto_e0_5: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ........31222213
+    ........23122132
+    ........22311322
+    ........22233222
+    ........22132222
+    ........21322222
+    ........13222222
+    ........32222221`,
+  ddGrotto_e0_6: `
+    2222222222222222
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2000000220000002
+    2222222222222222
+    22222222........
+    21111112........
+    21111112........
+    21111112........
+    21111112........
+    21111112........
+    20000002........
+    22222222........`,
+  ddGrotto_e1_5: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    3122221331222213
+    2312213223122132
+    2231132222311322
+    2223322222233222
+    2213222222223122
+    2132222222222312
+    1322222222222231
+    3222222112222223`,
+  ddGrotto_e1_6: `
+    2222222222222222
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2000000220000002
+    2222222222222222
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddGrotto_e2_5: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    31222213........
+    23122132........
+    22311322........
+    22233222........
+    22223122........
+    22222312........
+    22222231........
+    12222223........`,
+  ddGrotto_e2_6: `
+    2222222222222222
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2111111221111112
+    2000000220000002
+    2222222222222222
+    ........22222222
+    ........21111112
+    ........21111112
+    ........21111112
+    ........21111112
+    ........21111112
+    ........20000002
+    ........22222222`,
+  ddGrotto_e3_4: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1233333333333321
+    1333333333333331
+    3321222222221233
+    3221222222221223
+    3221222222221223
+    3221111111111223
+    3213333333333123
+    3132222222222313`,
+  ddGrotto_e3_5: `
+    ........31222213
+    ........23122132
+    ........22311322
+    ........22233222
+    ........22132222
+    ........21322222
+    ........13222222
+    ........32222221
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddGrotto_e3_6: `
+    22222222........
+    21111112........
+    21111112........
+    21111112........
+    21111112........
+    21111112........
+    20000002........
+    22222222........
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddGrotto_e4_5: `
+    3122210220122213
+    2311102112011132
+    2230021111200322
+    2112211111122112
+    1102111111112011
+    1021111111111201
+    0211111111111120
+    2111111001111112
+    1011110110111101
+    1101001001001011
+    1010010110100101
+    0101101001011010
+    1011010110101101
+    0110101001010110
+    0100000000000010
+    1000000000000001`,
+  ddGrotto_e5_5: `
+    31222213........
+    23122132........
+    22311322........
+    22233222........
+    22223122........
+    22222312........
+    22222231........
+    12222223........
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddGrotto_e5_6: `
+    ........22222222
+    ........21111112
+    ........21111112
+    ........21111112
+    ........21111112
+    ........21111112
+    ........20000002
+    ........22222222
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddGrotto_e6_4: `
+    3321222222221233
+    3221222222221223
+    3221222222221223
+    3221222222221223
+    3221111111111223
+    3233333333333323
+    3332222222222333
+    3321111111111233
+    3211111111111123
+    3111000000001113
+    3110000000000113
+    3100000000000013
+    3100000000000013
+    3100000000000013
+    0000000000000000
+    0000000000000000`,
+  ddGrotto_00_6: `
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000
+    0000000000000000`,
+  ddBog_bc: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    3100001331000013
+    3211112332111123
+    3322223333222233
+    3211112332111123
+    3211112332111123
+    3221122332211223
+    3322223333222233
+    3333333333333333`,
+  ddBog_bd: `
+    33333333........
+    33222321........
+    32211210........
+    32111210........
+    32111210........
+    32211210........
+    33222321........
+    33333333........
+    33333333........
+    33222321........
+    32211210........
+    32111210........
+    32111210........
+    32211210........
+    33222321........
+    33333333........`,
+  ddBog_be: `
+    3333333333333333
+    3322223333222233
+    3221122332211223
+    3211112332111123
+    3211112332111123
+    3322223333222233
+    3211112332111123
+    3100001331000013
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddBog_bf: `
+    ........33333333
+    ........12322233
+    ........01211223
+    ........01211123
+    ........01211123
+    ........01211223
+    ........12322233
+    ........33333333
+    ........33333333
+    ........12322233
+    ........01211223
+    ........01211123
+    ........01211123
+    ........01211223
+    ........12322233
+    ........33333333`,
+  ddWood_e3_5: `
+    ........32222221
+    ........13222222
+    ........21322222
+    ........22132222
+    ........22233222
+    ........22311322
+    ........23122132
+    ........31222213
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddPalace_e6_3: `
+    3321222222221233
+    3221222222221223
+    3221222222221223
+    3221222222221223
+    3221111111111223
+    3233333333333323
+    3332222222222333
+    3321111111111233
+    3211111111111123
+    3111000000001113
+    3110000000000113
+    3100000000000013
+    3100000000000013
+    3100000000000013
+    3100000000000013
+    3100000000000013`,
+  ddFlameN0: `
+    1011110110111101
+    0112211001122110
+    1122221111222211
+    1222222112222221
+    1222222112222221
+    1122221111222211
+    0112211001122110
+    1011110110111101
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddFlameN1: `
+    1000000110000001
+    0011110000111100
+    0112211001122110
+    0122221001222210
+    0122221001222210
+    0112211001122110
+    0011110000111100
+    1000000110000001
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddFlameN2: `
+    1000000110000001
+    0000000000000000
+    0001100000011000
+    0012210000122100
+    0012210000122100
+    0001100000011000
+    0000000000000000
+    1000000110000001
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddFlameN3: `
+    1000000110000001
+    0000000000000000
+    0000000000000000
+    0001100000011000
+    0001100000011000
+    0000000000000000
+    0000000000000000
+    1000000110000001
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  ddFlameE0: `
+    ........10111101
+    ........01122110
+    ........11222211
+    ........12222221
+    ........12222221
+    ........11222211
+    ........01122110
+    ........10111101
+    ........10111101
+    ........01122110
+    ........11222211
+    ........12222221
+    ........12222221
+    ........11222211
+    ........01122110
+    ........10111101`,
+  ddFlameE1: `
+    ........10000001
+    ........00111100
+    ........01122110
+    ........01222210
+    ........01222210
+    ........01122110
+    ........00111100
+    ........10000001
+    ........10000001
+    ........00111100
+    ........01122110
+    ........01222210
+    ........01222210
+    ........01122110
+    ........00111100
+    ........10000001`,
+  ddFlameE2: `
+    ........10000001
+    ........00000000
+    ........00011000
+    ........00122100
+    ........00122100
+    ........00011000
+    ........00000000
+    ........10000001
+    ........10000001
+    ........00000000
+    ........00011000
+    ........00122100
+    ........00122100
+    ........00011000
+    ........00000000
+    ........10000001`,
+  ddFlameE3: `
+    ........10000001
+    ........00000000
+    ........00000000
+    ........00011000
+    ........00011000
+    ........00000000
+    ........00000000
+    ........10000001
+    ........10000001
+    ........00000000
+    ........00000000
+    ........00011000
+    ........00011000
+    ........00000000
+    ........00000000
+    ........10000001`,
+  ddFlameS0: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1011110110111101
+    0112211001122110
+    1122221111222211
+    1222222112222221
+    1222222112222221
+    1122221111222211
+    0112211001122110
+    1011110110111101`,
+  ddFlameS1: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1000000110000001
+    0011110000111100
+    0112211001122110
+    0122221001222210
+    0122221001222210
+    0112211001122110
+    0011110000111100
+    1000000110000001`,
+  ddFlameS2: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1000000110000001
+    0000000000000000
+    0001100000011000
+    0012210000122100
+    0012210000122100
+    0001100000011000
+    0000000000000000
+    1000000110000001`,
+  ddFlameS3: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1000000110000001
+    0000000000000000
+    0000000000000000
+    0001100000011000
+    0001100000011000
+    0000000000000000
+    0000000000000000
+    1000000110000001`,
+  ddFlameW0: `
+    10111101........
+    01122110........
+    11222211........
+    12222221........
+    12222221........
+    11222211........
+    01122110........
+    10111101........
+    10111101........
+    01122110........
+    11222211........
+    12222221........
+    12222221........
+    11222211........
+    01122110........
+    10111101........`,
+  ddFlameW1: `
+    10000001........
+    00111100........
+    01122110........
+    01222210........
+    01222210........
+    01122110........
+    00111100........
+    10000001........
+    10000001........
+    00111100........
+    01122110........
+    01222210........
+    01222210........
+    01122110........
+    00111100........
+    10000001........`,
+  ddFlameW2: `
+    10000001........
+    00000000........
+    00011000........
+    00122100........
+    00122100........
+    00011000........
+    00000000........
+    10000001........
+    10000001........
+    00000000........
+    00011000........
+    00122100........
+    00122100........
+    00011000........
+    00000000........
+    10000001........`,
+  ddFlameW3: `
+    10000001........
+    00000000........
+    00000000........
+    00011000........
+    00011000........
+    00000000........
+    00000000........
+    10000001........
+    10000001........
+    00000000........
+    00000000........
+    00011000........
+    00011000........
+    00000000........
+    00000000........
+    10000001........`,
+};
+__exports["DRESS_PALETTES"] = DRESS_PALETTES;
+__exports["TORCH_FLAMES"] = TORCH_FLAMES;
+__exports["DRESS"] = DRESS;
+__exports["DRESS_ART"] = DRESS_ART;
+});
+
+/* ===== src/world/dressing.js ===== */
+__define("world/dressing.js", function (__exports, __require) {
+// What both Oracles dress a dungeon with: the mat inside its way in, and
+// torches on its walls.
+//
+// A PICTURE AND NOTHING ELSE, as cliffs.js is. The mat is laid over plain
+// floor and the torches over plain wall; no tile changes, nothing asks for
+// them, and a room whose cells are anything else there goes without.
+
+const { tiles: tileSheet } = __require("gfx/art.js");
+const { F } = __require("world/tileset.js");
+const { DRESS, TORCH_FLAMES } = __require("data/tiles-dungeon-dress.js");
+const { WALL_TORCH_ANIM_RATE } = __require("data/feel.js");
+
+const TILE = 16;
+const SW = 15, SH = 11;      // one Oracle room
+
+// WHERE THE CARTRIDGE HANGS THEM, counted off its own rooms
+// (rooms/seasons/large/): the columns its north and south walls use, the rows
+// its side walls use, and how many rooms of the dungeon have any at all —
+// 5 of 28 in the Poison Moth's Lair, 16 of 38 in the Dancing Dragon, 18 of 45
+// in the Ancient Ruins, 18 of 27 in Snake's Remains, 1 of 8 in the Hero's Cave.
+const TORCHES = {
+  Bog: { share: 5 / 28, cols: [5, 9], rows: [3, 7] },
+  Cistern: { share: 16 / 38, cols: [3, 11], rows: [3, 7] },
+  Wood: { share: 18 / 45, cols: [5, 9], rows: [3, 7] },
+  Eyrie: { share: 18 / 27, cols: [4, 10], rows: [3, 7] },
+  Salt: { share: 1 / 8, cols: [5, 9], rows: [3, 7] },
+};
+
+/** This room's theme name ('Bog'), or null when it is no themed dungeon room. */
+function theme(room) {
+  if (room.cw !== SW || room.side || !room.legendName) return null;
+  const m = /^dungeon(\w+)$/.exec(room.legendName);
+  return m && DRESS[m[1]] ? m[1] : null;
+}
+
+/** 0..1 for a room, the same every time: which rooms have torches is a fact
+ *  about the place, so it never touches the game's random stream. */
+function roll(key) {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  h ^= h >>> 13; h = Math.imul(h, 1540483477); h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+function lay(ctx, layers, x, y) {
+  for (const [art, pal] of layers) tileSheet.draw(ctx, art, x * TILE, y * TILE, { pal });
+}
+
+/** The column of the way out in this room's bottom wall, or -1. */
+function wayOut(room, tide) {
+  if (room._wayOut === undefined) {
+    room._wayOut = -1;
+    for (let x = 1; x < room.tw - 1; x++) {
+      if (/^dExit/.test(room.tile(x, room.th - 1, tide).name)) { room._wayOut = x; break; }
+    }
+  }
+  return room._wayOut;
+}
+
+/** Which wall a torch hangs on at (x, y), or null. */
+function torchSide(room, T, d, x, y, tide) {
+  const W = room.tw - 1, H = room.th - 1;
+  if (!d.ring) return null;
+  const along = (y === 0 || y === H) ? T.cols.includes(x % SW) && [1, 0]
+    : (x === 0 || x === W) ? T.rows.includes(y % SH) && [0, 1] : null;
+  if (!along) return null;
+  // Only in the middle of a plain run of wall, never beside a doorway.
+  for (const s of [-1, 1]) if (room.tile(x + along[0] * s, y + along[1] * s, tide) !== d) return null;
+  return y === 0 ? 'N' : y === H ? 'S' : x === 0 ? 'W' : 'E';
+}
+
+/**
+ * Draw what hangs or lies at (x, y), over the cell already drawn there. Each
+ * flame is handed to `flames` as an animated cell, or drawn still without one.
+ */
+function drawDressing(ctx, room, d, x, y, tide, flames) {
+  const name = theme(room);
+  if (!name) return;
+  const kit = DRESS[name];
+  const out = wayOut(room, tide);
+  if (out > 0 && Math.abs(x - out) <= 1 && y >= room.th - 3) {
+    const row = y - (room.th - 3);
+    // The mat lies on plain floor; the bottom row is the doorway in its wall.
+    if (row < 2 && (d.flags || d.underArt || d.anim)) return;
+    lay(ctx, kit.mat[row][x - out + 1], x, y);
+    return;
+  }
+  const T = kit.sockets && TORCHES[name];
+  if (!T || roll(room.key + name) >= T.share) return;
+  const side = torchSide(room, T, d, x, y, tide);
+  if (!side) return;
+  lay(ctx, [kit.sockets[side], [TORCH_FLAMES[side][0], 'ddFlame']], x, y);
+  if (flames) flames.push({ x, y, artDef: FLAME_DEFS[side], pal: 'ddFlame' });
+}
+
+const FLAME_DEFS = Object.fromEntries(Object.entries(TORCH_FLAMES).map(([side, anim]) =>
+  [side, { name: anim[0], pal: 'ddFlame', anim, animRate: WALL_TORCH_ANIM_RATE }]));
+__exports["drawDressing"] = drawDressing;
+});
+
 /* ===== src/world/room.js ===== */
 __define("world/room.js", function (__exports, __require) {
 // Room: one or more 10x8 tile screens. Owns its tile grid, collision queries, a
@@ -13300,6 +14355,8 @@ __define("world/room.js", function (__exports, __require) {
 
 const { TILE, ROOM_W, ROOM_H, offscreen } = __require("core/screen.js");
 const { tiles: tileSheet } = __require("gfx/art.js");
+const { drawWall, drawShore, wallKit } = __require("world/cliffs.js");
+const { drawDressing } = __require("world/dressing.js");
 const { F, resolveTile, toggleState, getTileDef, artDef, tileArt, tileVariant, tileEdgeArt, blockRef, tileDefSolid } = __require("world/tileset.js");
 
 const LEGENDS = new Map();
@@ -13367,6 +14424,12 @@ class Room {
     }
     const legend = getLegend(def.legend || (mapDef && mapDef.legend));
     this.legend = legend;
+    const ln = def.legend || (mapDef && mapDef.legend);
+    this.legendName = typeof ln === 'string' ? ln : null;
+    // A map drawn as one country rather than as separate rooms: its walls and
+    // shores look across the seam into the next screen. See cliffs.js.
+    this.outdoor = !!(mapDef && mapDef.kind === 'overworld');
+    this.peer = null;
     this._floorSub = Room.floorSubFor(legend);
 
     // Size in screens, and the four derived extents everything else asks for.
@@ -13751,10 +14814,14 @@ class Room {
       return n.ring === R || n.ringWall || !!(n.flags & F.DOOR);
     };
     const n = wall(x, y - 1), s = wall(x, y + 1), w = wall(x - 1, y), e = wall(x + 1, y);
-    // Where a wall ENDS, a kit that has them draws the block's own corner
-    // (Seasons' caves, $b4-$b7) rather than running the face to the edge.
-    if (!s) return (R.cSW && !w && e) ? R.cSW : (R.cSE && !e && w) ? R.cSE : R.N;
-    if (!n) return (R.cNW && !w && e) ? R.cNW : (R.cNE && !e && w) ? R.cNE : R.S;
+    // Where a wall ENDS, it is drawn with the block's own corner rather than
+    // running the face to the edge.
+    // The dungeons' own corners are the pieces their doorways are beveled with
+    // ($b4-$b7: Ancient Ruins room $539's two raised alcoves), so a kit with
+    // jambs has them already.
+    const cSW = R.cSW || R.jNE, cSE = R.cSE || R.jNW, cNW = R.cNW || R.jSE, cNE = R.cNE || R.jSW;
+    if (!s) return (cSW && !w && e) ? cSW : (cSE && !e && w) ? cSE : R.N;
+    if (!n) return (cNW && !w && e) ? cNW : (cNE && !e && w) ? cNE : R.S;
     if (!e) return R.W;
     if (!w) return R.E;
     if (!wall(x + 1, y + 1)) return R.TL;
@@ -13777,7 +14844,14 @@ class Room {
    * up instead of assuming it matched.
    */
   palFor(d, art) {
+    // A cave mouth, a crack and a ledge are cut out of the region's own rock,
+    // so out of doors they are drawn in the same colours as the wall they are
+    // cut from (cliffs.js).
+    if (this.outdoor && ((d.family === 'cliff' && !d.wall) || d.ledge)) return wallKit(this, d)[0];
     if (art === d.name) return d.pal;
+    // A scatter variant is the SAME ground with a tuft on it. Looking up the
+    // variant tile's own palette put squares of daylight lawn in the dark wood.
+    if (d.variants && d.variants.includes(art)) return d.pal;
     const sub = artDef(art);
     return sub ? sub.pal : d.pal;
   }
@@ -13785,22 +14859,8 @@ class Room {
   /**
    * The tiledef and palette to draw an ANIMATED cell with.
    *
-   * `artAt`'s edge/corner substitution used to be applied to the static path
-   * only: an animated tile (water, lava, torches) skips straight into
-   * `animCells` in `render` below and `drawAnim` painted it with
-   * `tileArt(c.def, frame)` — the cell's OWN tiledef, never consulting
-   * `artAt` at all. That silently dropped `edgeArt` on every animated tile,
-   * which is exactly the shoreline rim's blocker: water is animated, so a
-   * `waterS` tile that borders land never asked whether it should draw its
-   * rim piece instead of its ordinary sparkle.
-   *
-   * The fix resolves the substitution against the SUBSTITUTED art's own
-   * tiledef, not the cell's. If `artAt` names a different tile than `d` and
-   * that tile itself declares `anim` (the rim pieces do — three frames each,
-   * matching water's own), `tileArt` walks ITS frames instead of `d`'s; if it
-   * has no `anim` (a plain substitution like `bankEdgeS`), `tileArt` falls
-   * back to that tile's own `name` and draws it static, exactly as the
-   * un-animated `artAt` path already does for `bankEdgeS` today.
+   * `artAt`'s edge substitution may name another tile, and that tile's own
+   * `anim` and palette are the ones to draw with, not this cell's.
    *
    * Called once per cache rebuild (`render`/`renderAt` refresh `animCells`
    * only when the cache is dirty), never per frame — the neighbour lookup
@@ -14121,6 +15181,12 @@ class Room {
     return this._groundCensus;
   }
 
+  /** Plain dry ground out of doors, which has a scalloped edge at the water. */
+  shoreGround(d) {
+    return this.outdoor && !d.anim && !d.over
+      && !(d.flags & (F.VOID | F.SOLID | F.WARP | F.WET | F.PIT | F.GAP));
+  }
+
   /** Render (and cache) the static tile layer for a tide level or field. */
   render(tide, frame) {
     if (!this._cache) this._cache = offscreen(this.pw, this.ph);
@@ -14150,7 +15216,9 @@ class Room {
             // the game would stand on the one unvaried cell and re-draw the
             // grid this exists to remove.
             tileSheet.draw(ctx, tileVariant(u, this.key, x, y), x * TILE, y * TILE, { pal: u.pal });
+            if (this.shoreGround(u)) drawShore(ctx, this, x, y, tide, u.pal);
           }
+          if (d.wall) { drawWall(ctx, this, d, x, y, tide); continue; }
           if (d.over) { this.overCells.push({ x, y, def: d }); continue; }
           if (d.anim) {
             const a = this.animArtAt(d, x, y, tide);
@@ -14186,6 +15254,8 @@ class Room {
           {
             const art = this.artAt(d, x, y, tide);
             tileSheet.draw(ctx, art, x * TILE, y * TILE, { pal: this.palFor(d, art) });
+            if (!d.underArt && this.shoreGround(d)) drawShore(ctx, this, x, y, tide, d.pal);
+            drawDressing(ctx, this, d, x, y, tide, this.animCells);
           }
         }
       }
@@ -14235,7 +15305,9 @@ class Room {
           if (d.underArt) {
             const u = this.underGround(d, x, y, tide);
             tileSheet.draw(ctx, tileVariant(u, this.key, x, y), x * TILE, y * TILE, { pal: u.pal });
+            if (this.shoreGround(u)) drawShore(ctx, this, x, y, tide, u.pal);
           }
+          if (d.wall) { drawWall(ctx, this, d, x, y, tide); continue; }
           if (d.big || d.quad) { quadCells.push({ x, y, def: d }); continue; }
           // Same hash as `render`, or the Lens's preview of the room would
           // draw a DIFFERENT field of grass from the room behind it. Routed
@@ -14249,6 +15321,8 @@ class Room {
             } else {
               const art = this.artAt(d, x, y, tide);
               tileSheet.draw(ctx, art, x * TILE, y * TILE, { pal: this.palFor(d, art) });
+              if (!d.underArt && this.shoreGround(d)) drawShore(ctx, this, x, y, tide, d.pal);
+              drawDressing(ctx, this, d, x, y, tide, null);
             }
           }
         }
@@ -14455,6 +15529,22 @@ function roomKeyAt(mapId, floor, x, y) {
   return occupancy(m).get(roomKey(floor, x, y)) || null;
 }
 
+/**
+ * The cell past a room's edge, as the map lays it out: { room, x, y } in the
+ * screen next door, or null off the map. Only drawing asks (cliffs.js), so it
+ * reads its own plain copy of the neighbour's grid and never brings a room
+ * into `_rooms` that nobody has walked into.
+ */
+function peerCell(m, room, x, y) {
+  const [cw, ch] = cellTiles(m);
+  const key = occupancy(m).get(roomKey(room.floor, room.rx + Math.floor(x / cw), room.ry + Math.floor(y / ch)));
+  if (!key) return null;
+  m._peers = m._peers || new Map();
+  let p = m._rooms.get(key) || m._peers.get(key);
+  if (!p) { p = new Room(m.roomDefs[key], key, m); m._peers.set(key, p); }
+  return { room: p, x: x + (room.rx - p.rx) * cw, y: y + (room.ry - p.ry) * ch };
+}
+
 /** Instantiate (and memoise) a Room. Returns null if that cell is empty. */
 function getRoom(mapId, floor, x, y) {
   const m = MAPS.get(mapId);
@@ -14469,6 +15559,7 @@ function getRoom(mapId, floor, x, y) {
   if (!r.music) r.music = m.music;
   if (!r.tint) r.tint = m.tint;
   if (m.dark && def.dark === undefined) r.dark = true;
+  if (r.outdoor) r.peer = (x, y) => peerCell(m, r, x, y);
   m._rooms.set(key, r);
   return r;
 }
@@ -29732,7 +30823,7 @@ const { CHARMS, giveCharm, openCharmCases } = __require("game/scrimshaw.js");
 const { getText } = __require("game/dialogue.js");
 const { ERRANDS, SAND_DOLLAR_FLAGS, LETTERS } = __require("data/errands.js");
 const { FLOAT_DIRS } = __require("game/float-path.js");
-const { PICKUP_LIFE_FRAMES, PICKUP_POP_SPEED, PICKUP_GRAVITY, PICKUP_BOUNCE_MIN, PICKUP_BLINK_FRAMES, BLOCK_SLIDE_SPEED, FAIRY_LEG_SPEEDS, FAIRY_LEG_MIN, FAIRY_LEG_SPAN, FAIRY_HOVER_Z, FAIRY_ARM_FRAMES, NPC_WANDER_PERIOD, NPC_WANDER_SPEED, TOWNSFOLK_WALK_FRAME_FRAMES, ESSENCE_SPARKLE_EVERY, ESSENCE_SPARKLE_SPREAD, BELLOWS_PUSH, BELLOWS_RAFT_SCALE, BELLOWS_WHEEL_COAST, BELL_CHIME_FRAMES, WHEEL_SPIN_BEAT, CARVE_PRICE, CHARM_CASE_MAX, CHARM_LOW_ESSENCES, CHARM_HIGH_ESSENCES, CHARM_CASE_ESSENCES, RACE_SHORE_FRAMES, RACE_POOL_FRAMES, TORCH_FLAME_FRAMES, TORCH_BURN_FRAMES, KEY_FALL_FRAMES, LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES, FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES, BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES, STANDER_SWAY_HOLD, SCRUB_NOTICE, SCRUB_RISE_FRAMES, SCRUB_SWAY_FRAMES, SCRUB_TALK_FRAMES, SCRUB_BUSH_UP, SCRUB_BUSH_TALK } = __require("data/feel.js");
+const { PICKUP_LIFE_FRAMES, PICKUP_POP_SPEED, PICKUP_GRAVITY, PICKUP_BOUNCE_MIN, PICKUP_BLINK_FRAMES, BLOCK_SLIDE_SPEED, FAIRY_LEG_SPEEDS, FAIRY_LEG_MIN, FAIRY_LEG_SPAN, FAIRY_HOVER_Z, FAIRY_ARM_FRAMES, NPC_WANDER_PERIOD, NPC_WANDER_SPEED, TOWNSFOLK_WALK_FRAME_FRAMES, ESSENCE_SPARKLE_EVERY, ESSENCE_SPARKLE_SPREAD, BELLOWS_PUSH, BELLOWS_RAFT_SCALE, BELLOWS_WHEEL_COAST, BELL_CHIME_FRAMES, WHEEL_SPIN_BEAT, CARVE_PRICE, CHARM_CASE_MAX, CHARM_LOW_ESSENCES, CHARM_HIGH_ESSENCES, CHARM_CASE_ESSENCES, RACE_SHORE_FRAMES, RACE_POOL_FRAMES, TORCH_FLAME_FRAMES, TORCH_BURN_FRAMES, KEY_FALL_FRAMES, LIGHTHOUSE_TURN_FRAMES, CUBE_CRACK_FRAMES, CUBE_GUST_FRAMES, CUBE_DRIFT_SPEED, CUBE_RETURN_FRAMES, FLOAT_SPEED, FLOAT_FOOT_DY, SV_FLOAT_SPEED, BOMB_CAPACITY_BAG, ICE_BLOCK_SPEED, CHUNK_BOB_FRAMES, BUOY_NOTE_FRAMES, BUOY_LIT_FRAMES, BUOY_LEAD_IN_FRAMES, BUOY_BOB_FRAMES, MAKU_TALK_FRAMES, STANDER_SWAY_HOLD, NPC_WATCH_DISTANCE, NPC_TURN_HOLD, SCRUB_NOTICE, SCRUB_RISE_FRAMES, SCRUB_SWAY_FRAMES, SCRUB_TALK_FRAMES, SCRUB_BUSH_UP, SCRUB_BUSH_TALK } = __require("data/feel.js");
 const { MAPS, getMap } = __require("world/maps.js");
 const { tradeName } = __require("data/trade.js");
 const { OBJECT_THEMES, TORCH_FLAME_COUNT } = __require("data/sprites-objects.js");
@@ -30347,7 +31438,7 @@ class NPC extends Entity {
     // means "not in the room until the flag is set" (Game.spawnSpec), which
     // is right for a reward and wrong for the lighthouse keeper.
     this.afterFlag = o.afterFlag || null;
-    this.dir = o.dir || 'down';
+    this.dir = this.homeDir = o.dir || 'down';
     this.wander = !!o.wander;
     if (this.wander) this.avoidFlags = DRY_LAND;
     this.rate = o.rate || 22;
@@ -30446,6 +31537,24 @@ class NPC extends Entity {
         else this.dir = this._wdir;
       }
     }
+    if (!this.wander && this.faceOnTalk && this.frames && this.frames.up) this.watchLink(game);
+  }
+
+  /** Someone standing still turns to face Link while he is close and faces
+   *  front again when he goes, no oftener than NPC_TURN_HOLD: Seasons'
+   *  npcFaceLinkAndAnimate (S258). Its distance is a diamond,
+   *  objectCheckLinkWithinDistance, and a dead diagonal counts as sideways. */
+  watchLink(game) {
+    if (this._turned > 0) { this._turned--; return; }
+    const pl = game.player;
+    if (!pl || game.dialogue.active) return;
+    const dx = pl.cx - this.cx, dy = pl.cy - this.cy;
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    const dir = ax + ay >= NPC_WATCH_DISTANCE ? this.homeDir
+      : ax >= ay ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+    if (dir === this.dir) return;
+    this.dir = dir;
+    this._turned = NPC_TURN_HOLD;
   }
 
   /** Whether this entity's condition is met. `Giver` gates its handover on
@@ -30480,7 +31589,8 @@ class NPC extends Entity {
   spriteName() {
     if (!this.frames) return this.sprite;
     const side = this.dir === 'left' || this.dir === 'right';
-    this.flipX = this.dir === 'left';
+    // Somebody drawn with no side view keeps facing front, not mirrored.
+    this.flipX = this.dir === 'left' && !!this.frames.side;
     const key = side ? 'side' : this.dir;
     const list = this.frames[key] || this.frames.down || [this.sprite];
     return list[Math.floor(this.frame / this.rate) % list.length];
@@ -47375,63 +48485,6 @@ const TERRAIN_ART = {
     0332222333311300
     0033333300333000`,
 
-  // cave mouth, arched and cut into rock — oracle-seasons-tileset-subrosia.png @ 176,1632
-  caveMouth: `
-    2222222222222222
-    2233322222233322
-    2322333333332232
-    3223333333333223
-    2223333333333222
-    2233333333333322
-    2233333333333322
-    2333333333333332
-    3133333333333313
-    0033333333333300
-    0133333333333310
-    1113333333333111
-    1113333333333111
-    1131111111111311
-    1310000000000131
-    3100000000000013`,
-
-  // shore bank, water below — rim on top, earth below — oracle-ages-overworld.png @ 545,1226
-  bankEdgeS: `
-    3333333333333333
-    2222222222222222
-    2222222222222222
-    0000000000000000
-    0000000000000000
-    2222222222222222
-    2222222222222222
-    3333333333333333
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    3333331111111111
-    3333333333333333`,
-
-  // shore bank outer corner, water down and right — oracle-ages-overworld.png @ 97,1226
-  bankCornerSE: `
-    3333333333333333
-    3222222222222222
-    3211111111111111
-    3210000000000000
-    3210000000000000
-    3210011111111111
-    3210011222222222
-    3210012333333333
-    3210012321111111
-    3210012311111111
-    3210012311133222
-    3210012311223322
-    3210012311222332
-    3210012311222333
-    3210012311222233
-    3210012311222233`,
-
   // lake and river water, frame 1 of 4 — oracle-ages-overworld.png @ 1,2869
   waterD0: `
     1111111111111111
@@ -48116,120 +49169,6 @@ const TERRAIN_ART = {
     0100010001000100
     0001020100010201`,
 
-  // shore bank, water below — rim on top, earth below, rotated 180° from bankEdgeS — oracle-ages-overworld.png @ 545,1226
-  bankEdgeN: `
-    3333333333333333
-    1111111111333333
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    3333333333333333
-    2222222222222222
-    2222222222222222
-    0000000000000000
-    0000000000000000
-    2222222222222222
-    2222222222222222
-    3333333333333333`,
-
-  // shore bank, water below — rim on top, earth below, rotated 90° counter-clockwise from bankEdgeS — oracle-ages-overworld.png @ 545,1226
-  bankEdgeE: `
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111113
-    3220022311111133
-    3220022311111133
-    3220022311111133
-    3220022311111133
-    3220022311111133
-    3220022311111133`,
-
-  // shore bank, water below — rim on top, earth below, rotated 90° clockwise from bankEdgeS — oracle-ages-overworld.png @ 545,1226
-  bankEdgeW: `
-    3311111132200223
-    3311111132200223
-    3311111132200223
-    3311111132200223
-    3311111132200223
-    3311111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223
-    3111111132200223`,
-
-  // shore bank outer corner, water down and right, mirrored left-right from bankCornerSE — oracle-ages-overworld.png @ 97,1226
-  bankCornerSW: `
-    3333333333333333
-    2222222222222223
-    1111111111111123
-    0000000000000123
-    0000000000000123
-    1111111111100123
-    2222222221100123
-    3333333332100123
-    1111111232100123
-    1111111132100123
-    2223311132100123
-    2233221132100123
-    2332221132100123
-    3332221132100123
-    3322221132100123
-    3322221132100123`,
-
-  // shore bank outer corner, water down and right, mirrored top-to-bottom from bankCornerSE — oracle-ages-overworld.png @ 97,1226
-  bankCornerNE: `
-    3210012311222233
-    3210012311222233
-    3210012311222333
-    3210012311222332
-    3210012311223322
-    3210012311133222
-    3210012311111111
-    3210012321111111
-    3210012333333333
-    3210011222222222
-    3210011111111111
-    3210000000000000
-    3210000000000000
-    3211111111111111
-    3222222222222222
-    3333333333333333`,
-
-  // shore bank outer corner, water down and right, rotated 180° from bankCornerSE — oracle-ages-overworld.png @ 97,1226
-  bankCornerNW: `
-    3322221132100123
-    3322221132100123
-    3332221132100123
-    2332221132100123
-    2233221132100123
-    2223311132100123
-    1111111132100123
-    1111111232100123
-    3333333332100123
-    2222222221100123
-    1111111111100123
-    0000000000000123
-    0000000000000123
-    1111111111111123
-    2222222222222223
-    3333333333333333`,
-
   // shallow water, fine irregular sparkle, shifted 1,1 for the next animation frame from waterS0 — oracle-ages-overworld.png @ 1376,168
   waterS1: `
     1110111111101111
@@ -48267,614 +49206,6 @@ const TERRAIN_ART = {
     0110211101102111
     1111101111111011
     0100111101001111`,
-
-  // water rim, N edge, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimN0: `
-    3313313313313313
-    0011111100111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111100111111001
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    0011111100111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111100111111001
-    1111111111111111
-    1111111111111111`,
-
-  // water rim, N edge, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimN1: `
-    3133133133133133
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    1111111111111111`,
-
-  // water rim, N edge, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimN2: `
-    1331331331331331
-    1100111111001111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1110011111100111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1100111111001111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1110011111100111
-    1111111111111111
-    1111111111111111`,
-
-  // water rim, N edge, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimN3: `
-    3133133133133133
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    1111111111111111`,
-
-  // water rim, S edge, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimS0: `
-    1111111111111111
-    0011111100111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111100111111001
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    0011111100111111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111100111111001
-    1111111111111111
-    3313313313313313`,
-
-  // water rim, S edge, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimS1: `
-    1111111111111111
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    3133133133133133`,
-
-  // water rim, S edge, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimS2: `
-    1111111111111111
-    1100111111001111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1110011111100111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1100111111001111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1110011111100111
-    1111111111111111
-    1331331331331331`,
-
-  // water rim, S edge, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimS3: `
-    1111111111111111
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1001111110011111
-    1111111111111111
-    1111111111111111
-    1111111111111111
-    1111001111110011
-    1111111111111111
-    3133133133133133`,
-
-  // water rim, W edge, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimW0: `
-    3111111111111111
-    3011111100111111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111100111111001
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3011111100111111
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3111100111111001
-    1111111111111111
-    3111111111111111`,
-
-  // water rim, W edge, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimW1: `
-    3111111111111111
-    1001111110011111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3111001111110011
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3001111110011111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111001111110011
-    3111111111111111
-    3111111111111111`,
-
-  // water rim, W edge, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimW2: `
-    1111111111111111
-    3100111111001111
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3110011111100111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1100111111001111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3110011111100111
-    3111111111111111
-    1111111111111111`,
-
-  // water rim, W edge, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimW3: `
-    3111111111111111
-    1001111110011111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3111001111110011
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3001111110011111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111001111110011
-    3111111111111111
-    3111111111111111`,
-
-  // water rim, E edge, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimE0: `
-    1111111111111113
-    0011111100111113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111100111111001
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    0011111100111113
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1111100111111003
-    1111111111111111
-    1111111111111113`,
-
-  // water rim, E edge, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimE1: `
-    1111111111111113
-    1001111110011111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1111001111110013
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1001111110011113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111001111110011
-    1111111111111113
-    1111111111111113`,
-
-  // water rim, E edge, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimE2: `
-    1111111111111111
-    1100111111001113
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1110011111100113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1100111111001111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1110011111100113
-    1111111111111113
-    1111111111111111`,
-
-  // water rim, E edge, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimE3: `
-    1111111111111113
-    1001111110011111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1111001111110013
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1001111110011113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111001111110011
-    1111111111111113
-    1111111111111113`,
-
-  // water rim, NW outer corner, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNW0: `
-    3313313313313313
-    3011111100111111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111100111111001
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3011111100111111
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3111100111111001
-    1111111111111111
-    3111111111111111`,
-
-  // water rim, NW outer corner, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNW1: `
-    3133133133133133
-    1001111110011111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3111001111110011
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3001111110011111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111001111110011
-    3111111111111111
-    3111111111111111`,
-
-  // water rim, NW outer corner, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNW2: `
-    3331331331331331
-    3100111111001111
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3110011111100111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1100111111001111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3110011111100111
-    3111111111111111
-    1111111111111111`,
-
-  // water rim, NW outer corner, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNW3: `
-    3133133133133133
-    1001111110011111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3111001111110011
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3001111110011111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111001111110011
-    3111111111111111
-    3111111111111111`,
-
-  // water rim, NE outer corner, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNE0: `
-    3313313313313313
-    0011111100111113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111100111111001
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    0011111100111113
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1111100111111003
-    1111111111111111
-    1111111111111113`,
-
-  // water rim, NE outer corner, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNE1: `
-    3133133133133133
-    1001111110011111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1111001111110013
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1001111110011113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111001111110011
-    1111111111111113
-    1111111111111113`,
-
-  // water rim, NE outer corner, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNE2: `
-    1331331331331333
-    1100111111001113
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1110011111100113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1100111111001111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1110011111100113
-    1111111111111113
-    1111111111111111`,
-
-  // water rim, NE outer corner, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimNE3: `
-    3133133133133133
-    1001111110011111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1111001111110013
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1001111110011113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111001111110011
-    1111111111111113
-    1111111111111113`,
-
-  // water rim, SW outer corner, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSW0: `
-    3111111111111111
-    3011111100111111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111100111111001
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3011111100111111
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3111100111111001
-    1111111111111111
-    3313313313313313`,
-
-  // water rim, SW outer corner, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSW1: `
-    3111111111111111
-    1001111110011111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3111001111110011
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3001111110011111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111001111110011
-    3111111111111111
-    3133133133133133`,
-
-  // water rim, SW outer corner, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSW2: `
-    1111111111111111
-    3100111111001111
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3110011111100111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1100111111001111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3110011111100111
-    3111111111111111
-    3331331331331331`,
-
-  // water rim, SW outer corner, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSW3: `
-    3111111111111111
-    1001111110011111
-    3111111111111111
-    3111111111111111
-    1111111111111111
-    3111001111110011
-    3111111111111111
-    1111111111111111
-    3111111111111111
-    3001111110011111
-    1111111111111111
-    3111111111111111
-    3111111111111111
-    1111001111110011
-    3111111111111111
-    3133133133133133`,
-
-  // water rim, SE outer corner, frame 0 — derived from waterP0, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSE0: `
-    1111111111111113
-    0011111100111113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111100111111001
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    0011111100111113
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1111100111111003
-    1111111111111111
-    3313313313313313`,
-
-  // water rim, SE outer corner, frame 1 — derived from waterP1, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSE1: `
-    1111111111111113
-    1001111110011111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1111001111110013
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1001111110011113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111001111110011
-    1111111111111113
-    3133133133133133`,
-
-  // water rim, SE outer corner, frame 2 — derived from waterP2, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSE2: `
-    1111111111111111
-    1100111111001113
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1110011111100113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1100111111001111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1110011111100113
-    1111111111111113
-    1331331331331333`,
-
-  // water rim, SE outer corner, frame 3 — derived from waterP3, see the note above — oracle-ages-overworld.png @ 1,2903
-  waterRimSE3: `
-    1111111111111113
-    1001111110011111
-    1111111111111113
-    1111111111111113
-    1111111111111111
-    1111001111110013
-    1111111111111113
-    1111111111111111
-    1111111111111113
-    1001111110011113
-    1111111111111111
-    1111111111111113
-    1111111111111113
-    1111001111110011
-    1111111111111113
-    3133133133133133`,
 
   // oak: round canopy over visible roots, standing on grass — custom-oracle-style-overworld.png @ 2222,1597
   treeOakTL: `
@@ -49180,9 +49511,6 @@ const TERRAIN_SRC_PALETTES = {
   dFloor: ['#abcfe6', '#85b2cf', '#5c8eb0'],
   dWall: ['#d3f9fd', '#aaccdc', '#7996b2', '#000000'],
   flowers: ['#b0c078', '#80c030', '#e840a0', '#000000'],
-  caveMouth: ['#c08820', '#704820', '#086018', '#000000'],
-  bankEdgeS: ['#f8f8c0', '#805000', '#0050b0', '#000000'],
-  bankCornerSE: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
   waterD0: ['#f8f8c0', '#20b0f8'],
   waterD1: ['#f8f8c0', '#20b0f8'],
   waterD2: ['#f8f8c0', '#20b0f8'],
@@ -49219,46 +49547,8 @@ const TERRAIN_SRC_PALETTES = {
   fallCap1: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
   fallCap2: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
   fallCap3: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
-  bankEdgeN: ['#f8f8c0', '#805000', '#0050b0', '#000000'],
-  bankEdgeE: ['#f8f8c0', '#805000', '#0050b0', '#000000'],
-  bankEdgeW: ['#f8f8c0', '#805000', '#0050b0', '#000000'],
-  bankCornerSW: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
-  bankCornerNE: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
-  bankCornerNW: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
   waterS1: ['#e0d8f0', '#8080f8', '#1010b8'],
   waterS2: ['#e0d8f0', '#8080f8', '#1010b8'],
-  waterRimN0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimN1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimN2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimN3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimS0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimS1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimS2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimS3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimW0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimW1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimW2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimW3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimE0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimE1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimE2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimE3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNW0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNW1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNW2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNW3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNE0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNE1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNE2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimNE3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSW0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSW1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSW2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSW3: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSE0: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSE1: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSE2: ['#f8f8c0', '#20b0f8', '#0050b0'],
-  waterRimSE3: ['#f8f8c0', '#20b0f8', '#0050b0'],
   treeOakT: ['#93a846', '#546d25', '#000000'],
   treeOakB: ['#dfd9b5', '#b49d73', '#93a846', '#7a5d35', '#546d25', '#000000'],
   palmT: ['#a7c947', '#5a9731', '#000000'],
@@ -54862,6 +55152,538 @@ const DUNGEON_THEME_ART = {
     2111111112123330
     1001100111112330
     0000000000000000`,
+
+  // jamb west of a gap in a north wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b7
+  nJambNW: `
+    0001122222232333
+    0001222232333333
+    0000122222223333
+    1100022223233233
+    1210002222223333
+    2122000222333333
+    2222200022232333
+    2222220023233233
+    2322222201232333
+    2223222310123333
+    2322232221022233
+    3323233332202333
+    2333332322320233
+    3332333232332233
+    3333333333333323
+    3333333333333333`,
+
+  // jamb east of a gap in a north wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b6
+  nJambNE: `
+    3332322222211000
+    3333332322221000
+    3333222222210000
+    3323323222200011
+    3333222222000121
+    3333332220002212
+    3332322200022222
+    3323323200222222
+    3332321022222232
+    3333210132223222
+    3322201222322232
+    3332022333323233
+    3320232232333332
+    3322332323332333
+    3233333333333333
+    3333333333333333`,
+
+  // jamb west of a gap in a south wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b5
+  nJambSW: `
+    3333333333333333
+    3333333333333323
+    3332333232332233
+    2333332322320233
+    3323233332202333
+    2322232221022233
+    2223222310123333
+    2322222201232333
+    2222220023233233
+    2222200022232333
+    2122000222333333
+    1210002222223333
+    1100022223233233
+    0000122222223333
+    0001222232333333
+    0001122222232333`,
+
+  // jamb east of a gap in a south wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b4
+  nJambSE: `
+    3333333333333333
+    3233333333333333
+    3322332323332333
+    3320232232333332
+    3332022333323233
+    3322201222322232
+    3333210132223222
+    3332321022222232
+    3323323200222222
+    3332322200022222
+    3333332220002212
+    3333222222000121
+    3323323222200011
+    3333222222210000
+    3333332322221000
+    3332322222211000`,
+
+  // jamb north of a gap in a west wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b7
+  nJambWN: `
+    0001122222232333
+    0001222232333333
+    0000122222223333
+    1100022223233233
+    1210002222223333
+    2122000222333333
+    2222200022232333
+    2222220023233233
+    2322222201232333
+    2223222310123333
+    2322232221022233
+    3323233332202333
+    2333332322320233
+    3332333232332233
+    3333333333333323
+    3333333333333333`,
+
+  // jamb south of a gap in a west wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b5
+  nJambWS: `
+    3333333333333333
+    3333333333333323
+    3332333232332233
+    2333332322320233
+    3323233332202333
+    2322232221022233
+    2223222310123333
+    2322222201232333
+    2222220023233233
+    2222200022232333
+    2122000222333333
+    1210002222223333
+    1100022223233233
+    0000122222223333
+    0001222232333333
+    0001122222232333`,
+
+  // jamb north of a gap in an east wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b6
+  nJambEN: `
+    3332322222211000
+    3333332322221000
+    3333222222210000
+    3323323222200011
+    3333222222000121
+    3333332220002212
+    3332322200022222
+    3323323200222222
+    3332321022222232
+    3333210132223222
+    3322201222322232
+    3332022333323233
+    3320232232333332
+    3322332323332333
+    3233333333333333
+    3333333333333333`,
+
+  // jamb south of a gap in an east wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $b4
+  nJambES: `
+    3333333333333333
+    3233333333333333
+    3322332323332333
+    3320232232333332
+    3332022333323233
+    3322201222322232
+    3333210132223222
+    3332321022222232
+    3323323200222222
+    3332322200022222
+    3333332220002212
+    3333222222000121
+    3323323222200011
+    3333222222210000
+    3333332322221000
+    3332322222211000`,
+
+  // jamb west of a gap in a north wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b7
+  hJambNW: `
+    0011132132122332
+    0001322132122332
+    1000121123212233
+    1110021223212233
+    1211002232122332
+    2122100232122332
+    2222210023212233
+    2222221023212233
+    2233223301232333
+    3322332210123333
+    2211221121022233
+    1122112232202333
+    2222222222320233
+    2233223332332233
+    3333333333333323
+    3322332233333333`,
+
+  // jamb east of a gap in a north wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b6
+  hJambNE: `
+    2332212312311100
+    2332212312231000
+    3322123211210001
+    3322123221200111
+    2332212322001121
+    2332212320012212
+    3322123200122222
+    3322123201222222
+    3332321033223322
+    3333210122332233
+    3322201211221122
+    3332022322112211
+    3320232222222222
+    3322332333223322
+    3233333333333333
+    3333333322332233`,
+
+  // jamb west of a gap in a south wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b5
+  hJambSW: `
+    3322332233333333
+    3333333333333323
+    2233223332332233
+    2222222222320233
+    1122112232202333
+    2211221121022233
+    3322332210123333
+    2233223301232333
+    2222221023212233
+    2222210023212233
+    2122100232122332
+    1211002232122332
+    1110021223212233
+    1000121123212233
+    0001322132122332
+    0011132132122332`,
+
+  // jamb east of a gap in a south wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b4
+  hJambSE: `
+    3333333322332233
+    3233333333333333
+    3322332333223322
+    3320232222222222
+    3332022322112211
+    3322201211221122
+    3333210122332233
+    3332321033223322
+    3322123201222222
+    3322123200122222
+    2332212320012212
+    2332212322001121
+    3322123221200111
+    3322123211210001
+    2332212312231000
+    2332212312311100`,
+
+  // jamb north of a gap in a west wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b7
+  hJambWN: `
+    0011132132122332
+    0001322132122332
+    1000121123212233
+    1110021223212233
+    1211002232122332
+    2122100232122332
+    2222210023212233
+    2222221023212233
+    2233223301232333
+    3322332210123333
+    2211221121022233
+    1122112232202333
+    2222222222320233
+    2233223332332233
+    3333333333333323
+    3322332233333333`,
+
+  // jamb south of a gap in a west wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b5
+  hJambWS: `
+    3322332233333333
+    3333333333333323
+    2233223332332233
+    2222222222320233
+    1122112232202333
+    2211221121022233
+    3322332210123333
+    2233223301232333
+    2222221023212233
+    2222210023212233
+    2122100232122332
+    1211002232122332
+    1110021223212233
+    1000121123212233
+    0001322132122332
+    0011132132122332`,
+
+  // jamb north of a gap in an east wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b6
+  hJambEN: `
+    2332212312311100
+    2332212312231000
+    3322123211210001
+    3322123221200111
+    2332212322001121
+    2332212320012212
+    3322123200122222
+    3322123201222222
+    3332321033223322
+    3333210122332233
+    3322201211221122
+    3332022322112211
+    3320232222222222
+    3322332333223322
+    3233333333333333
+    3333333322332233`,
+
+  // jamb south of a gap in an east wall, the Hero's Cave — Seasons tileset $36 (the Hero's Cave), metatile $b4
+  hJambES: `
+    3333333322332233
+    3233333333333333
+    3322332333223322
+    3320232222222222
+    3332022322112211
+    3322201211221122
+    3333210122332233
+    3332321033223322
+    3322123201222222
+    3322123200122222
+    2332212320012212
+    2332212322001121
+    3322123221200111
+    3322123211210001
+    2332212312231000
+    2332212312311100`,
+
+  // jamb west of a gap in a north wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b7
+  bJambNW: `
+    0001120222222223
+    0001221222222223
+    0000120222222223
+    1100021222231223
+    1210001222222223
+    2122000222222223
+    0010100022222223
+    2222220022222223
+    2222222201222223
+    2222222210122223
+    2222222221022223
+    2222322222212223
+    2222122222221223
+    2222222222222133
+    2222222222222213
+    3333333333333333`,
+
+  // jamb east of a gap in a north wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b6
+  bJambNE: `
+    3222222220211000
+    3222222221221000
+    3222222220210000
+    3221322221200011
+    3222222221000121
+    3222222220002212
+    3222222200010100
+    3222222200222222
+    3222221022222222
+    3222210122222222
+    3222201222222222
+    3222122222232222
+    3221222222212222
+    3312222222222222
+    3122222222222222
+    3333333333333333`,
+
+  // jamb west of a gap in a south wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b5
+  bJambSW: `
+    3333333333333333
+    2222222222222213
+    2222222222222133
+    2222122222221223
+    2222322222212223
+    2222222221022223
+    2222222210122223
+    2222222201222223
+    2222220022222223
+    0010100022222223
+    2122000222222223
+    1210001222222223
+    1100021222231223
+    0000120222222223
+    0001221222222223
+    0001120222222223`,
+
+  // jamb east of a gap in a south wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b4
+  bJambSE: `
+    3333333333333333
+    3122222222222222
+    3312222222222222
+    3221222222212222
+    3222122222232222
+    3222201222222222
+    3222210122222222
+    3222221022222222
+    3222222200222222
+    3222222200010100
+    3222222220002212
+    3222222221000121
+    3221322221200011
+    3222222220210000
+    3222222221221000
+    3222222220211000`,
+
+  // jamb north of a gap in a west wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b7
+  bJambWN: `
+    0001120222222223
+    0001221222222223
+    0000120222222223
+    1100021222231223
+    1210001222222223
+    2122000222222223
+    0010100022222223
+    2222220022222223
+    2222222201222223
+    2222222210122223
+    2222222221022223
+    2222322222212223
+    2222122222221223
+    2222222222222133
+    2222222222222213
+    3333333333333333`,
+
+  // jamb south of a gap in a west wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b5
+  bJambWS: `
+    3333333333333333
+    2222222222222213
+    2222222222222133
+    2222122222221223
+    2222322222212223
+    2222222221022223
+    2222222210122223
+    2222222201222223
+    2222220022222223
+    0010100022222223
+    2122000222222223
+    1210001222222223
+    1100021222231223
+    0000120222222223
+    0001221222222223
+    0001120222222223`,
+
+  // jamb north of a gap in an east wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b6
+  bJambEN: `
+    3222222220211000
+    3222222221221000
+    3222222220210000
+    3221322221200011
+    3222222221000121
+    3222222220002212
+    3222222200010100
+    3222222200222222
+    3222221022222222
+    3222210122222222
+    3222201222222222
+    3222122222232222
+    3221222222212222
+    3312222222222222
+    3122222222222222
+    3333333333333333`,
+
+  // jamb south of a gap in an east wall, the Poison Moth's Lair — Seasons tileset $39 (the Poison Moth's Lair), metatile $b4
+  bJambES: `
+    3333333333333333
+    3122222222222222
+    3312222222222222
+    3221222222212222
+    3222122222232222
+    3222201222222222
+    3222210122222222
+    3222221022222222
+    3222222200222222
+    3222222200010100
+    3222222220002212
+    3222222221000121
+    3221322221200011
+    3222222220210000
+    3222222221221000
+    3222222220211000`,
+
+  // jamb north of a gap in a west wall, Explorer's Crypt — Seasons tileset $3e (the Explorer's Crypt), metatile $b7
+  cJambWN: `
+    0011011212222332
+    0111011222222332
+    1110012222223233
+    0000012222223233
+    1111001222222332
+    1111100222222332
+    2222210022223233
+    2222221012223233
+    1222222101232333
+    2222222210123333
+    2222222221022233
+    2222222232202333
+    3322332222320233
+    2233223332332233
+    3333333333333323
+    3322332233333333`,
+
+  // jamb south of a gap in a west wall, Explorer's Crypt — Seasons tileset $3e (the Explorer's Crypt), metatile $b5
+  cJambWS: `
+    3322332233333333
+    3333333333333323
+    2233223332332233
+    3322332222320233
+    2222222232202333
+    2222222221022233
+    2222222210123333
+    1222222101232333
+    2222221012223233
+    2222210022223233
+    1111100222222332
+    1111001222222332
+    0000012222223233
+    1110012222223233
+    0111011222222332
+    0011011212222332`,
+
+  // jamb north of a gap in an east wall, Explorer's Crypt — Seasons tileset $3e (the Explorer's Crypt), metatile $b6
+  cJambEN: `
+    2332222121101100
+    2332222221101110
+    3323222222100111
+    3323222222100000
+    2332222221001111
+    2332222220011111
+    3323222200122222
+    3323222101222222
+    3332321012222221
+    3333210122222222
+    3322201222222222
+    3332022322222222
+    3320232222332233
+    3322332333223322
+    3233333333333333
+    3333333322332233`,
+
+  // jamb south of a gap in an east wall, Explorer's Crypt — Seasons tileset $3e (the Explorer's Crypt), metatile $b4
+  cJambES: `
+    3333333322332233
+    3233333333333333
+    3322332333223322
+    3320232222332233
+    3332022322222222
+    3322201222222222
+    3333210122222222
+    3332321012222221
+    3323222101222222
+    3323222200122222
+    2332222220011111
+    2332222221001111
+    3323222222100000
+    3323222222100111
+    2332222221101110
+    2332222121101100`,
 
   // key door in a north wall, Snake's Remains — Seasons tileset $38 (Snake's Remains), metatile $70
   nKeyN: `
@@ -61848,6 +62670,34 @@ const DUNGEON_THEME_PALETTES = {
   nRingBL: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
   nRingS: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
   nRingBR: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambNW: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambNE: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambSW: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambSE: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambWN: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambWS: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambEN: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  nJambES: ['#9c8cc6', '#7342bd', '#522194', '#000000'],
+  hJambNW: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambNE: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambSW: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambSE: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambWN: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambWS: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambEN: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  hJambES: ['#dece42', '#ad8c10', '#5a4200', '#000000'],
+  bJambNW: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambNE: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambSW: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambSE: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambWN: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambWS: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambEN: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  bJambES: ['#8cb5e7', '#6b84ce', '#424a84', '#000000'],
+  cJambWN: ['#de8cc6', '#ad4a94', '#63084a', '#000000'],
+  cJambWS: ['#de8cc6', '#ad4a94', '#63084a', '#000000'],
+  cJambEN: ['#de8cc6', '#ad4a94', '#63084a', '#000000'],
+  cJambES: ['#de8cc6', '#ad4a94', '#63084a', '#000000'],
   nKeyN: ['#ffff8c', '#ffa500', '#943900', '#000000'],
   nKeyE: ['#ffff8c', '#ffa500', '#943900', '#000000'],
   nKeyS: ['#ffff8c', '#ffa500', '#943900', '#000000'],
@@ -62330,6 +63180,817 @@ const STEPSTONE_PALETTES = {
 };
 __exports["STEPSTONE_ART"] = STEPSTONE_ART;
 __exports["STEPSTONE_PALETTES"] = STEPSTONE_PALETTES;
+});
+
+/* ===== src/data/tiles-cliffs.js ===== */
+__define("data/tiles-cliffs.js", function (__exports, __require) {
+// GENERATED by tools/rip-cliffs.py — do not edit by hand.
+//
+// The overworld cliff walls and shoreline of Oracle of Seasons, from its own
+// tilesets (tileset $00, Horon Village in spring): Stewmath's oracles-disasm,
+// in assets/objects/oracles-disasm/seasons/. The original artwork is
+// Nintendo's and Capcom's. Fan-work only.
+//
+// clF_xx is the face layer of metatile $xx and clL_xx its lip layer; shF_xx is
+// the edge of shore metatile $xx. src/world/cliffs.js decides where each goes.
+//
+//   $35 lip, left end, wall goes on below
+//   $36 lip, right end, wall goes on below
+//   $40 lip, a run
+//   $55 lip, left end, foot below
+//   $56 lip, right end, foot below
+//   $57 lip, left end beside a stair
+//   $58 lip, right end beside a stair
+//   $41 lip from above turning right
+//   $44 lip from above turning left
+//   $42 lip from the left turning down
+//   $43 lip from the right turning down
+//   $52 side wall, high ground right
+//   $53 side wall, high ground left
+//   $45 face, left end
+//   $46 face, right end
+//   $50 face, left end, foot
+//   $51 face, right end, foot
+//   $54 face, a run
+//   $6b face one tile wide
+//   $6c face one tile wide, foot
+//   $05 shore, top left
+//   $06 shore, top
+//   $07 shore, top right
+//   $08 shore, left
+//   $09 shore, right
+//   $0a shore, bottom left
+//   $0b shore, bottom
+//   $0c shore, bottom right
+//   $e8 caveMouth
+//   $e9 treeHollow (its trunk) over treeHollowU (its leaves)
+
+const CLIFF_PALETTES = {
+  clFaceSpring: ['#ffff73', '#c68418', '#633900', '#000000'],
+  clLipSpring: ['#6b0829', '#ef0818', '#ffd68c', '#000000'],
+  treeHollow: ['#ffff73', '#c68418', '#633900', '#000000'],
+  treeHollowU: ['#ffff73', '#73e710', '#318c00', '#000000'],
+  clFaceTarm: ['#b5c67b', '#847b42', '#524218', '#000000'],
+  clFaceTalus: ['#d6bda5', '#7b94a5', '#424a63', '#211000'],
+  clLipAges: ['#0052b5', '#21b5ff', '#ffffc6', '#000000'],
+  clFaceRidge: ['#e7def7', '#c69c7b', '#845a52', '#000000'],
+  clFaceNight: ['#736394', '#63427b', '#39295a', '#000000'],
+  clLipNight: ['#520084', '#a500c6', '#de73ef', '#000000'],
+  clFaceCoral: ['#ff7394', '#b5428c', '#73425a', '#000000'],
+};
+
+const CLIFF_ART = {
+  clF_35: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    3322222122211111
+    3332222211111222
+    3332222211122222
+    3323222222222222
+    3312322222232222
+    3311233222212222
+    3321123322222333
+    3322111233333333`,
+  clL_35: `
+    ..33333333333333
+    .300000000000000
+    3011111111111111
+    3122221222222122
+    3122222221222222
+    3011111111111111
+    .300000000000000
+    ..33333333333333
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_36: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1111122212222233
+    2221111122222333
+    2332211122222333
+    2332222222223233
+    2112222222232133
+    2222232223321133
+    3332222233211233
+    3333333321112233`,
+  clL_36: `
+    33333333333333..
+    000000000000003.
+    1111111111111103
+    2222212221222213
+    2122222222222213
+    1111111111111103
+    000000000000003.
+    33333333333333..
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_40: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1111122222211111
+    2221111111111222
+    2332211111122222
+    2332222222222222
+    2112222222232222
+    2222232222212222
+    3332222222222333
+    3333333333333333`,
+  clL_40: `
+    3333333333333333
+    0000000000000000
+    1111111111111111
+    2212222222122222
+    2222221222222212
+    1111111111111111
+    0000000000000000
+    3333333333333333
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_55: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    3322222122211111
+    3322222211111222
+    3322222211122222
+    3322222222222222
+    3322322222232222
+    1332222222212222
+    .133322222222333
+    1.13333333333333`,
+  clL_55: `
+    ..33333333333333
+    .300000000000000
+    3011111111111111
+    3122221222222122
+    3122222221222222
+    3011111111111111
+    .300000000000000
+    ..33333333333333
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_56: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1111122212222233
+    2221111122222233
+    2332211122222233
+    2332222222222233
+    2112222222232233
+    2222232222222331
+    333222222223331.
+    33333333333331.1`,
+  clL_56: `
+    33333333333333..
+    000000000000003.
+    1111111111111103
+    2222212221222213
+    2122222222222213
+    1111111111111103
+    000000000000003.
+    33333333333333..
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_57: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1111122222211111
+    2221111111111222
+    2332211111122222
+    2332222222222222
+    2112222222232222
+    2222232222212222
+    3332222222222333
+    3333333333333333`,
+  clL_57: `
+    ..33333333333333
+    .300000000000000
+    3011111111111111
+    3122221222222122
+    3122222221222222
+    3011111111111111
+    .300000000000000
+    ..33333333333333
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_58: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    1111122222211111
+    2221111111111222
+    2332211111122222
+    2332222222222222
+    2112222222232222
+    2222232222212222
+    3332222222222333
+    3333333333333333`,
+  clL_58: `
+    33333333333333..
+    000000000000003.
+    1111111111111103
+    2222212221222213
+    2122222222222213
+    1111111111111103
+    000000000000003.
+    33333333333333..
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_41: `
+    33222211........
+    33222211........
+    33222221........
+    33222221........
+    33222221........
+    33322211........
+    33322211........
+    33322211........
+    3322222111111222
+    3322222222211111
+    3322222223322111
+    3322222223322222
+    3322322221122222
+    1332222222222322
+    .133322233322222
+    1.13333333333333`,
+  clL_41: `
+    ........30122103
+    ........30122110
+    ........30122211
+    ........30122222
+    ........30012222
+    ........33001111
+    ........33300000
+    .........3333333
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_44: `
+    ........11222233
+    ........11222233
+    ........12222233
+    ........12222233
+    ........12222233
+    ........11222333
+    ........11222333
+    ........11222333
+    2221111112222233
+    1111122222222233
+    1112222222222233
+    2222222222222233
+    2223222222232233
+    2221222222222331
+    222223332223331.
+    33333333333331.1`,
+  clL_44: `
+    30122103........
+    01122103........
+    11222103........
+    22222103........
+    22221003........
+    11110033........
+    00000333........
+    3333333.........
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  clF_42: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    11111112........
+    11111111........
+    22233111........
+    22332211........
+    23322211........
+    33322211........
+    33222211........
+    33222211........`,
+  clL_42: `
+    33333333333.....
+    0000000000033...
+    11111111111003..
+    221222222221103.
+    222222122222103.
+    1111111112221103
+    0000000001222103
+    3333333330122103
+    ........30122103
+    ........30122103
+    ........30112103
+    ........30122103
+    ........30122103
+    ........30122103
+    ........30121103
+    ........30122103`,
+  clF_43: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ........21111111
+    ........11111111
+    ........11133222
+    ........11223322
+    ........11222332
+    ........11222333
+    ........11222233
+    ........11222233`,
+  clL_43: `
+    .....33333333333
+    ...3300000000000
+    ..30011111111111
+    .301122222122222
+    .301222222222212
+    3011222111111111
+    3012221000000000
+    3012210333333333
+    30122103........
+    30122103........
+    30112103........
+    30122103........
+    30122103........
+    30122103........
+    30121103........
+    30122103........`,
+  clF_52: `
+    33222211........
+    33222211........
+    33222221........
+    33222221........
+    33222221........
+    33322211........
+    33322211........
+    33322211........
+    33222211........
+    33222211........
+    33222221........
+    33222221........
+    33222221........
+    33322211........
+    33322211........
+    33322211........`,
+  clL_52: `
+    ........30122103
+    ........30122103
+    ........30112103
+    ........30122103
+    ........30122103
+    ........30122103
+    ........30121103
+    ........30122103
+    ........30122103
+    ........30122103
+    ........30112103
+    ........30122103
+    ........30122103
+    ........30122103
+    ........30121103
+    ........30122103`,
+  clF_53: `
+    ........11222233
+    ........11222233
+    ........12222233
+    ........12222233
+    ........12222233
+    ........11222333
+    ........11222333
+    ........11222333
+    ........11222233
+    ........11222233
+    ........12222233
+    ........12222233
+    ........12222233
+    ........11222333
+    ........11222333
+    ........11222333`,
+  clL_53: `
+    30122103........
+    30122103........
+    30112103........
+    30122103........
+    30122103........
+    30122103........
+    30121103........
+    30122103........
+    30122103........
+    30122103........
+    30112103........
+    30122103........
+    30122103........
+    30122103........
+    30121103........
+    30122103........`,
+  clF_45: `
+    3322222111111222
+    3332222222211111
+    3332222223322111
+    3323222223322222
+    3312322221122222
+    3311233222222322
+    3321123333322222
+    3322111233333333
+    3322222122211111
+    3332222211111222
+    3332222211122222
+    3323222222222222
+    3312322222232222
+    3311233222212222
+    3321123322222333
+    3322111233333333`,
+  clF_46: `
+    2221111112222233
+    1111122222222333
+    1112222222222333
+    2222222222223233
+    2223222222232133
+    2221222223321133
+    2222233333211233
+    3333333321112233
+    1111122212222233
+    2221111122222333
+    2332211122222333
+    2332222222223233
+    2112222222232133
+    2222232223321133
+    3332222233211233
+    3333333321112233`,
+  clF_50: `
+    3322222111111222
+    3332222222211111
+    3332222223322111
+    3323222223322222
+    3312322221122222
+    3311233222222322
+    3321123333322222
+    3322111233333333
+    3322222122211111
+    3322222211111222
+    3322222211122222
+    3322222222222222
+    3322322222232222
+    1332222222212222
+    .133322222222333
+    1.13333333333333`,
+  clF_51: `
+    2221111112222233
+    1111122222222333
+    1112222222222333
+    2222222222223233
+    2223222222232133
+    2221222223321133
+    2222233333211233
+    3333333321112233
+    1111122212222233
+    2221111122222233
+    2332211122222233
+    2332222222222233
+    2112222222232233
+    2222232222222331
+    333222222223331.
+    33333333333331.1`,
+  clF_54: `
+    2221111111111222
+    1111122222211111
+    1112222223322111
+    2222222223322222
+    2223222221122222
+    2221222222222322
+    2222233333322222
+    3333333333333333
+    1111122222211111
+    2221111111111222
+    2332211111122222
+    2332222222222222
+    2112222222232222
+    2222232222212222
+    3332222222222333
+    3333333333333333`,
+  clF_6b: `
+    3322222112222233
+    3332222222222333
+    3332222222222333
+    3323222222223233
+    3312322222232133
+    3311233223321133
+    3321123333211233
+    3322111221112233
+    3322222112222233
+    3332222222222333
+    3332222222222333
+    3323222222223233
+    3312322222232133
+    3311233223321133
+    3321123333211233
+    3322111221112233`,
+  clF_6c: `
+    3322222112222233
+    3332222222222333
+    3332222222222333
+    3323222222223233
+    3312322222232133
+    3311233223321133
+    3321123333211233
+    3322111221112233
+    3322222112222233
+    3322222222222233
+    3322222222222233
+    3322222222222233
+    3322322222232233
+    1332222222222331
+    .13332222223331.
+    1.133333333331.1`,
+  shF_05: `
+    1.12333333211233
+    .13321..12322321
+    1321......1331..
+    231.............
+    32..............
+    31..............
+    31..............
+    31..............
+    321.............
+    3321............
+    3332............
+    2331............
+    132.............
+    231.............
+    321.............
+    311.............`,
+  shF_06: `
+    3321123333211233
+    1232232112322321
+    ..1331....1331..
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+  shF_07: `
+    33211233333321.1
+    12322321..12331.
+    ..1331......1231
+    .............132
+    ..............23
+    ..............13
+    ..............13
+    ..............13
+    .............123
+    ............1233
+    ............2333
+    ............1332
+    .............231
+    .............132
+    .............123
+    .............113`,
+  shF_08: `
+    321.............
+    3321............
+    3332............
+    2331............
+    132.............
+    231.............
+    321.............
+    311.............
+    321.............
+    3321............
+    3332............
+    2331............
+    132.............
+    231.............
+    321.............
+    311.............`,
+  shF_09: `
+    .............123
+    ............1233
+    ............2333
+    ............1332
+    .............231
+    .............132
+    .............123
+    .............113
+    .............123
+    ............1233
+    ............2333
+    ............1332
+    .............231
+    .............132
+    .............123
+    .............113`,
+  shF_0a: `
+    321.............
+    3321............
+    3332............
+    2331............
+    132.............
+    231.............
+    321.............
+    311.............
+    311.............
+    3111............
+    321111....1111..
+    3211111111111111
+    2321111111122111
+    1332211112333321
+    .123333333333333
+    1.11223333211233`,
+  shF_0b: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ..1111....1111..
+    1111111111111111
+    1112211111122111
+    1233332112333321
+    3333333333333333
+    3321123333211233`,
+  shF_0c: `
+    .............123
+    ............1233
+    ............2333
+    ............1332
+    .............231
+    .............132
+    .............123
+    .............113
+    .............113
+    ............1113
+    ..1111....111123
+    1111111111111123
+    1112211111111232
+    1233332111122331
+    333333333333321.
+    33211233332211.1`,
+  caveMouth: `
+    1111223333221111
+    1122333333332211
+    1223333333333221
+    2233333333333322
+    2233333333333322
+    2233333333333322
+    2233333333333322
+    2333333333333332
+    3233333333333323
+    1133333333333311
+    1233333333333321
+    2223333333333222
+    2223333333333222
+    2232222222222322
+    2321111111111232
+    3211111111111123`,
+  treeHollow: `
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    3233333333333323
+    1133333333333311
+    1233333333333321
+    2223333333333222
+    2223333333333222
+    2232222222222322
+    2321111111111232
+    3211111111111123`,
+  treeHollowU: `
+    1111223333221111
+    1122333333332211
+    1223333333333221
+    2233333333333322
+    2233333333333322
+    2233333333333322
+    2233333333333322
+    2333333333333332
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................
+    ................`,
+};
+__exports["CLIFF_PALETTES"] = CLIFF_PALETTES;
+__exports["CLIFF_ART"] = CLIFF_ART;
 });
 
 /* ===== src/data/tiles-maku.js ===== */
@@ -64701,6 +66362,8 @@ const { TERRAIN_ART, TOWN_ART, TOWN_PALETTES, TOWN_BLOCKS, HORON_GROUND } = __re
 const { registerPalettes, PALETTES } = __require("gfx/palettes.js");
 const { DUNGEON_THEME_ART, installDungeonThemePalettes } = __require("data/tiles-dungeon-themes.js");
 const { STEPSTONE_ART, STEPSTONE_PALETTES } = __require("data/tiles-stepstones.js");
+const { CLIFF_ART, CLIFF_PALETTES } = __require("data/tiles-cliffs.js");
+const { DRESS_ART, DRESS_PALETTES } = __require("data/tiles-dungeon-dress.js");
 const { MAKU_PALETTES, MAKU_TILE_ART, MAKU_GROVE } = __require("data/tiles-maku.js");
 const { TORRENT_PUSH, TORRENT_ANIM_RATE, RIPTIDE_ANIM_RATE, WHIRLPOOL_ANIM_RATE, SEAWEED_ANIM_RATE, BELT_ANIM_RATE } = __require("data/feel.js");
 
@@ -65548,24 +67211,6 @@ const HAND_ART = {
     333333333333333.`,
 
   // ---- transitions --------------------------------------------------------
-  caveMouth: `
-    3333333333333333
-    3222222222222223
-    3221111111111223
-    3211133333311123
-    3211333333331123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3211333333331123
-    3221133333311223
-    3333333333333333`,
-
   stairsDown: `
     3333333333333333
     1111111111111111
@@ -66023,7 +67668,7 @@ const HAND_ART = {
 // The dungeon themes, by the suffix every one of their tiles carries.
 const THEME_NAMES = ['Grotto', 'Coral', 'Bog', 'Cistern', 'Wood', 'Salt', 'Palace', 'Abyss', 'Eyrie', 'AbyssIce'];
 
-const ART = { ...HAND_ART, ...TERRAIN_ART, ...DUNGEON_THEME_ART, ...TOWN_ART, ...MAKU_TILE_ART, ...STEPSTONE_ART };
+const ART = { ...HAND_ART, ...TERRAIN_ART, ...DUNGEON_THEME_ART, ...TOWN_ART, ...MAKU_TILE_ART, ...STEPSTONE_ART, ...CLIFF_ART, ...DRESS_ART };
 
 
 // The houses' tiledefs (S215). `layered` names the pieces cut as two layers.
@@ -66648,14 +68293,14 @@ function installTownBlocks() {
 /** tiledef name -> the ground material it is made of. */
 const GROUND_MATERIAL = {
   grass: 'grass', grassTuft: 'grass', grassClump: 'grass',
-  grassDark: 'grassdk', tallgrass: 'grassdk',
+  grassDark: 'grassdk', grassTuftDk: 'grassdk', tallgrass: 'grassdk',
   sand: 'sand', sandRipple: 'sand',
   sandWet: 'sandwet', sandDeep: 'sandwet',
   mud: 'bog', grassBog: 'bog', grassTuftBog: 'bog',
   rockFloor: 'stone', rockFloorDk: 'stonedk',
   rockFloorRust: 'rust', sandRust: 'rust',
-  rockFloorCoral: 'coral', sandCoral: 'coral', coralStep: 'coral',
-  saltFlat: 'marble', saltCrust: 'marble',
+  rockFloorCoral: 'coral', sandCoral: 'coralsand', coralStep: 'coral',
+  saltFlat: 'marble', saltCrust: 'saltcrust',
 };
 
 // TIDE TILES DELIBERATELY CARRY NO MATERIAL. `sandbar`, `tidePool`, `shoal`,
@@ -66670,6 +68315,7 @@ const FRINGE_REP = {
   grass: 'grass', grassdk: 'grassDark', sand: 'sand', sandwet: 'sandWet',
   bog: 'mud', stone: 'rockFloor', stonedk: 'rockFloorDk',
   rust: 'rockFloorRust', coral: 'rockFloorCoral', marble: 'saltFlat',
+  coralsand: 'sandCoral', saltcrust: 'saltCrust',
 };
 
 // [carrier, intruder], commonest first. Counted off the real world at all three
@@ -66683,6 +68329,11 @@ const FRINGE_PAIRS = [
   ['stonedk', 'sand'], ['coral', 'sand'], ['coral', 'stone'],
   ['marble', 'sandwet'], ['bog', 'sand'], ['grass', 'grassdk'],
   ['rust', 'sand'], ['grass', 'sandwet'],
+  // The two regions floored in one ramp's two textures (S258): bare squares
+  // of the one in the other until now.
+  ['coral', 'coralsand'], ['marble', 'saltcrust'],
+  ['coralsand', 'sand'], ['coralsand', 'stone'],
+  ['saltcrust', 'sand'], ['saltcrust', 'sandwet'],
 ];
 
 /** A 16x16 art string as a list of 16 row strings. */
@@ -66832,63 +68483,11 @@ function installCoreTiles() {
   // The themed dungeon tiles bring their own colours off the cartridge, and
   // the tiledefs below name them. Must run before registerTiles.
   installDungeonThemePalettes();
-  // THE BANK. Installed rather than added to gfx/palettes.js's own hand-tuned
-  // ramps for the same reason TOWN_PALETTES is: this is new art with no
-  // existing hand-drawn tile to preserve the colours of, so it carries the
-  // cartridge's own extracted values — see tools/rip-terrain.py's PICKS note
-  // on `bankEdgeS`/`bankCornerSE`. Two palettes, not one, because the straight
-  // edges and the outer corners kept different four-colour sets off the
-  // source (the corner's window has more rim, less earth) and a tiledef binds
-  // exactly one palette. Both keep the rim's cream sparkle over one of its
-  // two blues — `GROUND_KEEP` in the ripper — because a side-by-side with the
-  // source crop showed it as the rim's most distinctive feature, lost by the
-  // automatic top-4-by-count choice on a tie-break.
-  registerPalettes({
-    bank: ['#f8f8c0', '#805000', '#0050b0', '#000000'],
-    bankCorner: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
-  });
+  registerPalettes(CLIFF_PALETTES);
+  registerPalettes(DRESS_PALETTES);
   tileSheet.add(ART, 'stone');
   // Animation frames are art without being tiles in their own right.
   declareAnimArt(Object.keys(ART));
-
-  // Shared by every LAND tile that wants a bank against water — the source
-  // draws the same earthen bank under grass and under dune sand alike (see
-  // rip-terrain.py's PICKS note), so this is one object every land family
-  // below points `edgeArt` at, not one per material.
-  const BANK_EDGE_ART = {
-    up: 'bankEdgeN', down: 'bankEdgeS', left: 'bankEdgeW', right: 'bankEdgeE',
-    cornerUpLeft: 'bankCornerNW', cornerUpRight: 'bankCornerNE',
-    cornerDownLeft: 'bankCornerSW', cornerDownRight: 'bankCornerSE',
-  };
-
-  // THE SHORELINE RIM. docs/ART-BACKLOG.md's top entry, now landed: a natural
-  // shore has no bank tile at all (S21/S26 both tried a bank; both picks
-  // turned out to be a built pool's retaining wall). The land is untouched
-  // and the water draws a dark scalloped 1px rim along whichever of its own
-  // edges face land — the opposite of `BANK_EDGE_ART` in every sense but the
-  // machinery: the substitution lives on WATER, not on the land tiles beside
-  // it, and `tools/rip-terrain.py`'s `build_water_rim` derives the 24 pieces
-  // (4 edges + 4 outer corners x 3 animation frames) from water's own already
-  // -extracted sparkle rather than picking a rectangle off a sheet.
-  //
-  // This is the object that made the shore restorable at all: `Room.artAt`'s
-  // edge substitution used to be applied to the STATIC render path only, and
-  // `waterS` is animated, so an `edgeArt` here was silently ignored — see
-  // `Room.animArtAt` in src/world/room.js. That is fixed; this is what it was
-  // fixed for.
-  const WATER_RIM_ART = {
-    up: 'waterRimN', down: 'waterRimS', left: 'waterRimW', right: 'waterRimE',
-    cornerUpLeft: 'waterRimNW', cornerUpRight: 'waterRimNE',
-    cornerDownLeft: 'waterRimSW', cornerDownRight: 'waterRimSE',
-  };
-  // Each names a tiledef with its OWN 3-frame `anim`, resolved through
-  // `Room.animArtAt` rather than the water tile's frames — see the block
-  // comment on `waterS` below for why only shallow water carries the rim.
-  const rimTile = (suffix) => ({
-    art: ART['waterRim' + suffix + '0'], pal: 'water',
-    anim: ['waterRim' + suffix + '0', 'waterRim' + suffix + '1', 'waterRim' + suffix + '2', 'waterRim' + suffix + '3'],
-    animRate: 13,
-  });
 
   const TILE_DEFS = {
     void: { art: ART.void, pal: 'abyss', flags: F.VOID | F.SOLID },
@@ -66905,67 +68504,16 @@ function installCoreTiles() {
     // colours and a tonal seam appears wherever two of them meet. The rate was
     // settled by looking at 1-in-4 (busy), 1-in-7 (a meadow) and 1-in-12
     // (accidental) side by side at room scale.
-    // THE SHORE. Land bordering water no longer stops at a flat colour seam —
-    // `family`+`edgeAgainst` fire `edgeArt` only when the neighbour actually
-    // resolves to 'water' (grass next to sand or mud stays the hard rectangle
-    // docs/ART-BACKLOG.md tracks separately; only the land/water join is done).
-    // The bank tiles themselves are plain walkable ground — no flags of their
-    // own — because they replace grass at the edge cell, not add an obstacle.
-    bankEdgeN: { art: ART.bankEdgeN, pal: 'bank' },
-    bankEdgeS: { art: ART.bankEdgeS, pal: 'bank' },
-    bankEdgeE: { art: ART.bankEdgeE, pal: 'bank' },
-    bankEdgeW: { art: ART.bankEdgeW, pal: 'bank' },
-    bankCornerNW: { art: ART.bankCornerNW, pal: 'bankCorner' },
-    bankCornerNE: { art: ART.bankCornerNE, pal: 'bankCorner' },
-    bankCornerSW: { art: ART.bankCornerSW, pal: 'bankCorner' },
-    bankCornerSE: { art: ART.bankCornerSE, pal: 'bankCorner' },
-
-    // See WATER_RIM_ART above. Plain walkable-water tiledefs — `edgeArt`
-    // substitution never touches flags, only the pixels drawn, so these carry
-    // none of their own; `waterS` below is what actually sits in a room grid.
-    waterRimN: rimTile('N'), waterRimS: rimTile('S'),
-    waterRimE: rimTile('E'), waterRimW: rimTile('W'),
-    waterRimNW: rimTile('NW'), waterRimNE: rimTile('NE'),
-    waterRimSW: rimTile('SW'), waterRimSE: rimTile('SE'),
-
-    // THE SHORE BANK IS OFF, AND THE ART IS THE REASON — read this before
-    // turning it back on. `bankEdgeS` was extracted from Ages at 545,1226,
-    // which S21 believed was "a garden pool's shore". It is not. It is the
-    // BRICK RETAINING WALL of an ornamental walled pool: brown courses with
-    // dark mortar lines and a white stone coping above the water. Rotated into
-    // `bankEdgeE`/`bankEdgeW` those courses stand on end, and every shoreline
-    // in the game — 8,536 cells across all 120 screens — drew as a wooden
-    // ladder laid on the ground.
-    //
-    // The irony is that S21 rejected the 1400,1900 crop for being exactly this
-    // (its note says "Ambi's moat, a lock-puzzle canal... its bank is walled
-    // masonry") and then picked a second walled pool 1,300 pixels away. A
-    // built wall is what an Oracle sheet mostly SHOWS at a water's edge,
-    // because ornamental pools are where the artists drew a deliberate edge;
-    // a natural lake in these games generally has no bank tile at all — the
-    // grass simply meets the water.
-    //
-    // So the hard boundary is back, which is the look the source actually has
-    // in most places, and `docs/ART-BACKLOG.md`'s straight-edge entry is open
-    // again. The tiledefs and the `tileEdgeArt` machinery are LEFT IN PLACE
-    // and are correct — `cliffTop` still uses them — so rewiring this is
-    // adding `family`/`edgeAgainst` back to these three tiles once a genuine
-    // natural shore has been found and screenshotted. Do not restore it
-    // without doing that; the machinery was never the problem.
-    // `family: 'shore'` is read by `waterS`'s own `edgeAgainst` below — the
-    // rim lives on the WATER cell, so this is what lets water tell a natural
-    // beach apart from a neighbour it should not grow a rim against (cliff,
-    // rock floor, a dungeon floor). Draw-time only, exactly like `edgeArt`
-    // itself: nothing the simulation reads moves.
+    // THE SHORE is drawn by src/world/cliffs.js on any open ground beside water
+    // (S258), so no ground tile names an edge for it.
     grass: {
       art: ART.grass, pal: 'grass', variants: ['grassClump', 'grassTuft'], variantOdds: 7,
-      family: 'shore',
     },
     grassTuft: { art: ART.grassTuft, pal: 'grass' },
+    grassTuftDk: { art: ART.grassTuft, pal: 'grassdk' },   // the same tuft on the wood's dark floor
     grassClump: { art: ART.grassClump, pal: 'grass' },
     grassDark: {
       art: ART.grass, pal: 'grassdk', variants: ['grassClump', 'grassTuft'], variantOdds: 7,
-      family: 'shore',
     },
     // The extracted `flowers` is a transparent prop rather than a filled ground
     // tile, so it needs a base drawn under it like `bush` and `rock` do. Still
@@ -66973,11 +68521,11 @@ function installCoreTiles() {
     flowers: { art: ART.flowers, pal: 'grass', underArt: 'grass' },
     flowersDark: { art: ART.flowers, pal: 'grassdk', underArt: 'grassDark' },
     tallgrass: { art: ART.tallgrass, pal: 'grassdk', flags: F.TALLGRASS },
-    sand: { art: ART.sand, pal: 'sand', family: 'shore' },
-    sandWet: { art: ART.sandWet, pal: 'sandwet', family: 'shore' },
-    sandRipple: { art: ART.sandRipple, pal: 'sand', family: 'shore' },
+    sand: { art: ART.sand, pal: 'sand' },
+    sandWet: { art: ART.sandWet, pal: 'sandwet' },
+    sandRipple: { art: ART.sandRipple, pal: 'sand' },
     sandDeep: { art: ART.sand, pal: 'sandwet', flags: F.SLOW },
-    mud: { art: ART.mud, pal: 'bog', flags: F.SLOW, family: 'shore' },
+    mud: { art: ART.mud, pal: 'bog', flags: F.SLOW },
     rockFloor: { art: ART.rockFloor, pal: 'stone' },
     rockFloorDk: { art: ART.rockFloor, pal: 'stonedk' },
     // Regional palette variants. Same art, different colours — this is how the
@@ -66986,7 +68534,6 @@ function installCoreTiles() {
     rockFloorCoral: { art: ART.rockFloor, pal: 'coral' },
     grassBog: {
       art: ART.grass, pal: 'bog', variants: ['grassClump', 'grassTuft'], variantOdds: 7,
-      family: 'shore',
     },
     grassTuftBog: { art: ART.grassTuft, pal: 'bog' },
     saltFlat: { art: ART.sandRipple, pal: 'marble' },
@@ -66996,25 +68543,11 @@ function installCoreTiles() {
     sandRust: { art: ART.sand, pal: 'rust' },
 
     // --- water (concrete) ---
-    // `family: 'water'` on the ordinary sea/lake water only — reef and abyss
-    // water keep their own rocky shoreline treatment (rockFloor) and are
-    // deliberately NOT tagged, so grass's bank never tries to grow along a
-    // reef edge with the wrong art.
-    //
-    // ONLY `waterS` carries `edgeAgainst`/`edgeArt`, not `waterD` too. The
-    // rim pieces are derived from waterS's OWN sparkle and bind `pal: 'water'`
-    // (see WATER_RIM_ART above); `waterD` draws in `pal: 'deep'`, a visibly
-    // darker ramp, and `Room.palFor` looks up a substituted art's OWN palette
-    // rather than the cell's — so a deep-water rim would draw the shallow
-    // palette's colours in a ring around every drop-off, a seam worse than
-    // the hard edge it replaced. A coast is land -> shallow -> deep in this
-    // game already; the land/water join is always against `waterS`.
     waterS: {
-      art: ART.waterP0, pal: 'water', flags: F.WATER, family: 'water',
+      art: ART.waterP0, pal: 'water', flags: F.WATER,
       anim: ['waterP0', 'waterP1', 'waterP2', 'waterP3'], animRate: 13,
-      edgeAgainst: 'shore', edgeArt: WATER_RIM_ART,
     },
-    waterD: { art: ART.waterD0, pal: 'deep', flags: F.DEEP, family: 'water', anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 13 },
+    waterD: { art: ART.waterD0, pal: 'deep', flags: F.DEEP, anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 13 },
     waterSReef: { art: ART.waterP0, pal: 'reef', flags: F.WATER, anim: ['waterP0', 'waterP1', 'waterP2', 'waterP3'], animRate: 13 },
     waterDReef: { art: ART.waterD0, pal: 'reef', flags: F.DEEP, anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 13 },
     waterAbyss: { art: ART.waterD0, pal: 'abyss', flags: F.DEEP, anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 16 },
@@ -67034,15 +68567,15 @@ function installCoreTiles() {
     //
     // It is NOT a substitute for real sea inside the world. Anywhere the player
     // can reach, use `waterD` and let the Flippers mean something.
-    openSea: { art: ART.seaD0, pal: 'deep', flags: F.DEEP | F.SOLID, family: 'water', anim: ['seaD0', 'seaD1', 'seaD2', 'seaD3'], animRate: 13 },
+    openSea: { art: ART.seaD0, pal: 'deep', flags: F.DEEP | F.SOLID, anim: ['seaD0', 'seaD1', 'seaD2', 'seaD3'], animRate: 13 },
     foamN: { art: ART.foamN, pal: 'water', flags: F.WATER },
 
     // ORACLE OF AGES' WATERFALL (S252 comparison; rip-terrain.py's fall*
     // picks). Nothing in the shipped world places one yet. Falling water is
     // not walked on, so both are solid; `waterfallTop` is the piece under a
     // dark cliff lip, `waterfall` the body, which tiles down any height.
-    waterfall: { art: ART.fallBody0, pal: 'water', flags: F.SOLID, anim: ['fallBody0', 'fallBody1', 'fallBody2', 'fallBody3'], animRate: 8 },
-    waterfallTop: { art: ART.fallCap0, pal: 'water', flags: F.SOLID, anim: ['fallCap0', 'fallCap1', 'fallCap2', 'fallCap3'], animRate: 8 },
+    waterfall: { art: ART.fallBody0, pal: 'water', flags: F.SOLID, cutsWall: true, anim: ['fallBody0', 'fallBody1', 'fallBody2', 'fallBody3'], animRate: 8 },
+    waterfallTop: { art: ART.fallCap0, pal: 'water', flags: F.SOLID, cutsWall: true, anim: ['fallCap0', 'fallCap1', 'fallCap2', 'fallCap3'], animRate: 8 },
 
     // --- riptides ---------------------------------------------------------
     // Deep water that moves. `push` is px/f and is applied to anything
@@ -67251,9 +68784,9 @@ function installCoreTiles() {
     // renderer now puts the lip on the top row of every mass by looking at the
     // neighbours, so no room grid changes and no author has to remember. See
     // `Room.artAt` for why off the edge of the screen counts as the same mass.
-    cliff: { art: ART.cliff, pal: 'stone', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffTop: { art: ART.cliffTop, pal: 'stone', flags: F.SOLID, family: 'cliff' },
-    cliffDk: { art: ART.cliff, pal: 'stonedk', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
+    cliff: { art: ART.cliff, pal: 'stone', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffTop: { art: ART.cliffTop, pal: 'stone', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffDk: { art: ART.cliff, pal: 'stonedk', flags: F.SOLID, family: 'cliff', wall: 'talus' },
     // `cliffSandTop`, not the shared `cliffTop` above: found placing the
     // outdoor Reefseed grove (item-reuse, docs/prompts/STATE.md) —
     // `cliffSand`'s own BODY has carried `pal: 'sand'` since before this
@@ -67279,12 +68812,12 @@ function installCoreTiles() {
     // sea uses this same sand fringe, so `drownWallSand` is the right bar
     // for a coastal grove in ANY region — this is a shore palette, not a
     // dunes one.
-    cliffSandTop: { art: ART.cliffTop, pal: 'sand', flags: F.SOLID, family: 'cliff' },
-    cliffSand: { art: ART.cliff, pal: 'sand', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffSandTop' } },
-    cliffRust: { art: ART.cliff, pal: 'rust', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffCoral: { art: ART.cliff, pal: 'coral', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffMarble: { art: ART.cliff, pal: 'marble', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffAbyss: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
+    cliffSandTop: { art: ART.cliffTop, pal: 'sand', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffSand: { art: ART.cliff, pal: 'sand', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffRust: { art: ART.cliff, pal: 'rust', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffCoral: { art: ART.cliff, pal: 'coral', flags: F.SOLID, family: 'cliff', wall: 'coral' },
+    cliffMarble: { art: ART.cliff, pal: 'marble', flags: F.SOLID, family: 'cliff', wall: 'ridge' },
+    cliffAbyss: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', wall: 'night' },
     // Outdoor bombable walls. dWallCracked is the indoor equivalent; these let
     // an overworld region be gated on Bombs, which GAME-PLAN.md asks for and
     // nothing outdoors could express before.
@@ -67452,10 +68985,10 @@ function installCoreTiles() {
     // so no lip is drawn along the seam between them and the mouth reads as
     // having been cut into the rock rather than parked under it.
     //
-    // The palette variants are the same trick every cliff and every ledge here
-    // already uses. A grey arch inside a sand-coloured cliff or a coral one is
-    // the giveaway that the tile came from somewhere else, so each region's
-    // mouth carries its own cliff's ramp — darker, because it is a hole.
+    // Since S258 the art is Holodrum's own cave (metatile $e8) and out of doors
+    // a mouth, a crack and a ledge are drawn in the region's own rock
+    // (`Room.palFor`, src/world/cliffs.js), so the `pal` here is only what a
+    // room indoors would use.
     caveMouth: { art: ART.caveMouth, pal: 'stonedk', flags: F.SOLID | F.WARP, mask: 0, family: 'cliff' },
     caveMouthSolid: { art: ART.caveMouth, pal: 'stonedk', flags: F.SOLID, family: 'cliff' },
     caveMouthSand: { art: ART.caveMouth, pal: 'sandwet', flags: F.SOLID | F.WARP, mask: 0, family: 'cliff' },
@@ -67465,15 +68998,16 @@ function installCoreTiles() {
     // Drowned Shore is lit, then the cave mouth its beam shows. A story gate
     // (`openFlag`); the room lists the warp on this cell from the start, inert
     // until the tile under it carries F.WARP, as the Palace Porch's hatch does.
-    cliffAbyssCove: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' },
+    cliffAbyssCove: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', wall: 'night',
       openFlag: 'lighthouseLit', openTo: 'caveMouthAbyss' },
     // A HOLLOW IS NOT A CAVE. Tidewatch's Maku Tree is entered through a gap in
     // the tree line at the top of the square — the room data has said so since
     // it was laid out — and it was drawn with the grey stone cave arch, so the
     // village had a rock doorway standing in a row of oaks with no rock
-    // anywhere near it. Same silhouette, the dead-oak ramp, and the tree line's
-    // own canopy showing through: a hollow trunk instead of a quarry.
-    treeHollow: { art: ART.caveMouth, pal: 'treeoakdd', flags: F.SOLID | F.WARP, mask: 0 },
+    // anywhere near it. Since S258 it is the cartridge's own hollow: metatile
+    // $e9, the cave's opening with its top half in the leaves' palette.
+    treeHollow: { art: ART.treeHollow, pal: 'treeHollow', flags: F.SOLID | F.WARP, mask: 0, underArt: 'treeHollowU', underExact: true },
+    treeHollowU: { art: ART.treeHollowU, pal: 'treeHollowU', layerOf: 'treeHollow' },
     stairsDown: { art: ART.stairsDown, pal: 'stone', flags: F.WARP | F.STAIRS },
     // One-way ledges. Since S238 the art is Seasons' own drop ledge for each
     // way (cliffTiles.s @overworld: $cf down, $2a up, $28 right, $27 left —
@@ -67590,6 +69124,7 @@ function installCoreTiles() {
       lockN: 'gKeyN', lockS: 'gKeyS', lockE: 'gKeyE', lockW: 'gKeyW',
       shutN: 'gShutN', shutS: 'gShutS', shutE: 'gShutE', shutW: 'gShutW',
       bossN: 'gBossN', bossS: 'gShutS',
+      faces: true,
     } },
     dWallGrottoX: { art: ART.dWallCracked, pal: 'gRingN', flags: F.SOLID | F.BOMBABLE },
     dBlockGrotto: { art: ART.gBlock, pal: 'gBlock', flags: F.SOLID },
@@ -67673,11 +69208,13 @@ function installCoreTiles() {
       TL: 'cRingTL', TR: 'cRingTR', BL: 'cRingBL', BR: 'cRingBR',
       N: 'cRingN', S: 'cRingS', W: 'cRingW', E: 'cRingE',
       jNW: 'cJambNW', jNE: 'cJambNE', jSW: 'cJambSW', jSE: 'cJambSE',
+      jWN: 'cJambWN', jWS: 'cJambWS', jEN: 'cJambEN', jES: 'cJambES',
       // Its own doors (S236), the Explorer's Crypt's $70-$7b in its colour;
       // it had borrowed the Grotto's.
       lockN: 'cKeyN', lockS: 'cKeyS', lockE: 'cKeyE', lockW: 'cKeyW',
       shutN: 'cShutN', shutS: 'cShutS', shutE: 'cShutE', shutW: 'cShutW',
       bossN: 'cBossN', bossS: 'cShutS',
+      faces: true,
     } },
     dWallCoralX: { art: ART.dWallCracked, pal: 'cRingN', flags: F.SOLID | F.BOMBABLE },
     dBlockCoral: { art: ART.cBlock, pal: 'cBlock', flags: F.SOLID },
@@ -67716,6 +69253,8 @@ function installCoreTiles() {
     dWallBog: { art: ART.bFill, pal: 'bFill', flags: F.SOLID, ring: {
       TL: 'bRingTL', TR: 'bRingTR', BL: 'bRingBL', BR: 'bRingBR',
       N: 'bRingN', S: 'bRingS', W: 'bRingW', E: 'bRingE',
+      jNW: 'bJambNW', jNE: 'bJambNE', jSW: 'bJambSW', jSE: 'bJambSE',
+      jWN: 'bJambWN', jWS: 'bJambWS', jEN: 'bJambEN', jES: 'bJambES',
       lockN: 'bKeyN', lockS: 'bKeyS', lockE: 'bKeyE', lockW: 'bKeyW',
       shutN: 'bShutN', shutS: 'bShutS', shutE: 'bShutE', shutW: 'bShutW',
       // Inside the boss's own room the door behind you reads as the shutter
@@ -67735,6 +69274,8 @@ function installCoreTiles() {
     dExitBog: { art: ART.bArch2, pal: 'bArch2', flags: F.WARP },
     dPillarBogW: { art: ART.bArch1, pal: 'bArch1', flags: F.SOLID, ringWall: true },
     dPillarBogE: { art: ART.bArch3, pal: 'bArch3', flags: F.SOLID, ringWall: true },
+    ...Object.fromEntries(['bJambNW', 'bJambNE', 'bJambSW', 'bJambSE', 'bJambWN', 'bJambWS', 'bJambEN', 'bJambES',
+      'cJambWN', 'cJambWS', 'cJambEN', 'cJambES'].map(n => [n, { art: ART[n], pal: n, flags: F.SOLID }])),
     bRingTL: { art: ART.bRingTL, pal: 'bRingTL', flags: F.SOLID },
     bRingTR: { art: ART.bRingTR, pal: 'bRingTR', flags: F.SOLID },
     bRingBL: { art: ART.bRingBL, pal: 'bRingBL', flags: F.SOLID },
@@ -68732,7 +70273,7 @@ function installLegends() {
   // seventeen-tile beach in the middle of it. A wood that floods has a mud
   // floor, which is what the marsh legend already says.
   registerLegend('wood', {
-    'g': 'grassDark', 'G': 'grassTuft', 'f': 'flowersDark',
+    'g': 'grassDark', 'G': 'grassTuftDk', 'f': 'flowersDark',
     '.': 'mud', ',': 'mud',
     'T': 'treeDark', 'P': 'treeDark',
     'b': 'bush', '#': 'cliffDk', '_': 'ledgeDk',
