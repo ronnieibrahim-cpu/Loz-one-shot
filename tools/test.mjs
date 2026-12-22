@@ -816,50 +816,50 @@ const main = async () => {
   check('enemies can be killed', await G(() => window.__game.progress.kills) > kills0);
   await shot('10-combat');
 
-  // --- cliff edges autotile ------------------------------------------------
+  // --- cliff edges ---------------------------------------------------------
   //
-  // `cliffTop` is placed ZERO times in the whole overworld, so before this the
-  // game's 1,307 cliff cells were one body tile with no edge anywhere. The
-  // renderer now derives the lip from the neighbours. Two things are asserted
-  // that a screenshot cannot settle: that the lip lands on the top row of a
-  // mass and nowhere else, and that OFF THE EDGE OF THE SCREEN counts as the
-  // same mass — otherwise every screen in the game grows a lip along its top
-  // row, on cliff that visibly carries on into the room above.
+  // A cliff's lip is chosen from its neighbours when it is drawn (since S258 by
+  // src/world/cliffs.js, from the cartridge's own pieces). Asserted over every
+  // wall in the overworld: a wall with open ground above it is drawn with a
+  // piece that has a lip along its top, and one with more wall above it never
+  // is. The cell above a screen's top row is read out of the screen to the
+  // north HERE, not through `room.peer`, so a wall that carries on over a seam
+  // must not grow a lip there, and one that stops at a seam must.
   console.log('\n--- cliff edges ---');
   const edges = await G(async () => {
-    const ts = await import('/src/world/tileset.js');
-    const g = window.__game;
-    g.enterMap('overworld', 0, 1, 1, 72, 56, 'down', { instant: true });
-    window.__harness.step(4);
-    const room = g.room;
-    const out = { lipRows: [], bodyBelow: 0, topRowLip: 0, topRowCells: 0, family: null };
-    const def = ts.getTileDef('cliff');
-    out.family = def.family;
-    out.hasEdge = !!(def.edgeArt && def.edgeArt.up);
-    for (let y = 0; y < room.th; y++) {
-      for (let x = 0; x < room.tw; x++) {
-        const d = room.tile(x, y, g.tide);
-        if (d.family !== 'cliff') continue;
-        const art = room.artAt(d, x, y, g.tide);
-        const above = y > 0 ? room.tile(x, y - 1, g.tide) : null;
-        const openAbove = above ? above.family !== 'cliff' : null;
-        if (art === 'cliffTop' && d.name !== 'cliffTop') out.lipRows.push([x, y, openAbove]);
-        // a cliff with cliff above it must NOT be a lip
-        if (above && !openAbove && art === 'cliffTop' && d.name !== 'cliffTop') out.bodyBelow++;
-        if (y === 0) { out.topRowCells++; if (art === 'cliffTop' && d.name !== 'cliffTop') out.topRowLip++; }
+    const { MAPS, getRoom } = await import('/src/world/maps.js');
+    const { wallHalves } = await import('/src/world/cliffs.js');
+    const TOP = new Set(['40', '57', '58', '43', '42', '55', '56', '35', '36']);
+    const out = { walls: 0, lips: 0, seam: 0, noLip: [], falseLip: [], badSeam: [] };
+    const wall = d => !!d.wall || d.family === 'cliff';
+    for (const key of Object.keys(MAPS.get('overworld').roomDefs)) {
+      const [f, rx, ry] = key.split(',').map(Number);
+      const room = getRoom('overworld', f, rx, ry);
+      for (let y = 0; y < room.th; y++) for (let x = 0; x < room.tw; x++) {
+        if (!room.tile(x, y, 1).wall) continue;
+        let above;
+        if (y > 0) above = room.tile(x, y - 1, 1);
+        else {
+          if (ry === 0) continue;
+          const north = getRoom('overworld', f, rx + Math.floor(x / 10), ry - 1);
+          if (!north || north.tw !== 10 || north.th !== 8) continue;
+          above = north.tile(x % 10, 7, 1);
+          out.seam++;
+        }
+        const top = wallHalves(room, x, y, 1).map(n => TOP.has(n));
+        out.walls++;
+        if (top[0]) out.lips++;
+        const right = top[0] === !wall(above) && top[1] === !wall(above);
+        if (!right) (y === 0 ? out.badSeam : wall(above) ? out.falseLip : out.noLip).push(`${key} ${x},${y}`);
       }
     }
-    out.lipsWithOpenAbove = out.lipRows.filter(r => r[2] === true).length;
-    out.lipCount = out.lipRows.length;
     return out;
   });
-  check('cliff declares a family and an up edge', edges.family === 'cliff' && edges.hasEdge);
-  check('the lip lands somewhere in a cliff-heavy room', edges.lipCount > 0, `${edges.lipCount} lips`);
-  check('every lip has open ground above it', edges.lipsWithOpenAbove === edges.lipCount,
-    `${edges.lipCount} lips, ${edges.lipsWithOpenAbove} with open ground above`);
-  check('a cliff under a cliff is never a lip', edges.bodyBelow === 0, `${edges.bodyBelow} bad`);
-  check('the screen boundary does NOT grow a lip', edges.topRowLip === 0,
-    `${edges.topRowLip} of ${edges.topRowCells} top-row cliff cells drew a lip`);
+  check('the overworld has cliffs, and lips on them', edges.walls > 1000 && edges.lips > 100, `${edges.walls} walls, ${edges.lips} lips`);
+  check('every wall with open ground above it has a lip', !edges.noLip.length, edges.noLip.slice(0, 4).join('; '));
+  check('a cliff under a cliff is never a lip', !edges.falseLip.length, edges.falseLip.slice(0, 4).join('; '));
+  check('a wall carried over a screen boundary does NOT grow a lip there, and one that stops at it does',
+    edges.seam > 50 && !edges.badSeam.length, `${edges.seam} cells on a seam; ${edges.badSeam.slice(0, 4).join('; ')}`);
 
   // --- hitstop ------------------------------------------------------------
   //

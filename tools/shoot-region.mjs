@@ -60,6 +60,9 @@ const png = await page.evaluate(async ([x0, y0, x1, y1, tide, scale]) => {
       if (g.dialogue) g.dialogue.active = false;
       g.bannerText = null; g.bannerTime = 0;
       g.player.x = -64; g.player.y = -64;
+      // The parked player splashes into whatever water is under him on the way
+      // in, and every screen came out with that splash in its corner.
+      g.entities = g.entities.filter(e => e.constructor.name !== "Effect");
       g.draw();
       o.drawImage(g.ctx.canvas, 0, TOP, W, H, (x - x0) * W * scale, (y - y0) * H * scale, W * scale, H * scale);
     } catch (e) { /* a missing screen stays black */ }

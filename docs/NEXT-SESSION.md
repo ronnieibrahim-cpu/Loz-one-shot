@@ -1,3 +1,50 @@
+## S258 — adversarial review against the cartridges' own maps: cliffs, shores, dungeon mats and torches, townsfolk who watch
+
+Branch claude/beautiful-allen-53z2ub. The human asked for an adversarial
+review, fidelity to the source first, then bugs, content, assets, world, NPCs
+and art. Merged to main at the human's word ("move everything to main").
+
+### Method (worth repeating)
+Both cartridges' real rooms were RENDERED from oracles-disasm (tilesets +
+rooms/*/small and large) and put beside ours at the same scale. Earlier passes
+compared single tiles; every gap below is between tiles, and only whole rooms
+show it.
+
+### Built
+- CLIFFS. Ours tiled a brick strip and stopped dead at each end. Seasons'
+  metatiles have a lip, a face, rounded ends and step corners, and each half
+  says what its own side does. `tools/rip-cliffs.py` ->
+  `src/data/tiles-cliffs.js`; `src/world/cliffs.js` drawWall picks two halves
+  per cell. Wall tiledefs carry `wall:` (a kit); the REGION decides the rock
+  (LEGEND_KIT). `Room.peer` looks into the next screen so a wall is not capped
+  at a seam. Picture only: no flag, no collision, no grid changed.
+- SHORES. drawShore, same file: the cartridge's scalloped edge per quarter.
+  The old banks, water rims and their `family` matching were removed.
+- New ground joins: `coralsand`, `saltcrust`. `grassTuftDk` for the dark wood.
+- CAVE MOUTH ($e8) and HOLLOW TREE ($e9) from the cartridge.
+- DUNGEON DRESSING. `tools/rip-dungeon-dress.py` -> tiles-dungeon-dress.js;
+  `src/world/dressing.js`. The mat ($e0-$e5), pillars ($e6) and lit doorway
+  ($00) above every `dExit*`. Torches ($bc-$bf) on ring walls in Bog, Cistern,
+  Wood, Eyrie and Salt, at the columns and rows and in the share of rooms the
+  source uses (counted off its room files); the Crypt, both Maze halves and
+  Mermaid's Cave hang none, so ours do not. Which rooms: a hash of the room
+  key, never the game's random stream.
+- JAMBS in the kits that lacked them (Bog, Salt, Eyrie, and Coral's side
+  walls), and `faces` for Grotto and Coral, so an inner wall has a front and
+  corners. `faceArt` uses the jambs as corners when a kit has no `c*` pieces.
+- NPCs. `NPC.watchLink`: npcFaceLinkAndAnimate — within |dx|+|dy| < 40, at
+  most every 31 frames, front again when he leaves. Only people who stand
+  still and have a back and side view.
+- `tools/check-scenery.mjs` proves all of it.
+
+### Looked at and left
+- Square-edged pools in dungeons ARE Seasons' (checked in its rooms).
+- Houses and caves, looked at one by one: nothing wrong found.
+- Monkey test (scratch), 436 rooms x 5000 frames: no crash, no NaN, nobody out
+  of bounds.
+- Not re-reviewed this session: enemy and boss behaviour, menus, music. S224-S256
+  covered them against the disassembly.
+
 ## 1.0 — called (the human: "continue polishing until you think the game is truly 1.0, then call it")
 
 The last pass before calling it: sprite-manifest now lists every sprite the

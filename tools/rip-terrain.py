@@ -162,45 +162,9 @@ PICKS = [
     # with a shrub.
     ('flowers',     SP,   33,  291, 'spring flower field, blooms over leaves'),
 
-    # A CAVE MOUTH THAT IS A CAVE MOUTH. The hand-drawn one was a rectangular
-    # frame with a hole in it, and it is on record as the reason three doors in
-    # a row read as holes in the grass rather than as three ways in — see
-    # docs/NEXT-SESSION.md, where a first pass at Tidewatch was cut for it.
-    #
-    # This is a full-cell PICK rather than a PROP even though a cave mouth has
-    # ground around it on the sheet, and the reason is what the tile IS here:
-    # `caveMouth` carries `mask: 0` and F.WARP and fills its cell, in cliffs and
-    # dunes and marsh alike. Flooding the sheet's Subrosian grass out of it
-    # would need an `underArt`, and there is no one ground that is right under
-    # every cave in the game. Ranked whole, the ground becomes the mid tone of
-    # whichever palette the tiledef already binds, so the surround reads as the
-    # rock the mouth is cut into.
-    ('caveMouth',   SB,  176, 1632, 'cave mouth, arched and cut into rock'),
+    # (The cave mouth, the bank and the shoreline were picked or derived here
+    # until S258. tools/rip-cliffs.py now cuts the cartridge's own.)
 
-    # THE BANK, and the reason every shoreline in the game was a flat colour
-    # seam instead of a tile. docs/ART-BACKLOG.md's top entry (S19) named the
-    # crop and the shape: "The source draws a BANK: a brown earth strip with a
-    # pale rim, on the LAND side of the join, with the water butting flat
-    # against it. It is a hard-edged tile like any other and it does not
-    # animate." S20 found the actual tile inside that crop, off a shoreline
-    # around a garden pool at `oracle-ages-overworld.png @ 50,1200 500x300`
-    # (a plain lake edge, not the canal/lock puzzle area at 1400,1900 the S19
-    # note pointed at — that region turned out to be Ambi's moat and its walls
-    # read as masonry, not turf; this pool is bordered by ordinary grass and
-    # dune sand on the same source sheet).
-    #
-    # `--phase ag 60 1190 260 1350` put the grid at x=1+16n, y=10+16n, which
-    # landed a straight run and a real corner on grid-aligned windows: a
-    # horizontal bank (water below, land above) and the rounded corner where
-    # it turns to run vertically. Every other orientation is derived from
-    # these two by rotation/mirror — see TRANSFORMS below — rather than
-    # picked separately: the window one grid cell further along the same
-    # vertical run looked like a second real capture at low zoom, but its
-    # 4-colour render came out visibly striped (see GROUND_MERGE's note for
-    # why) and a derived orientation of a verified-clean tile beat a second
-    # real crop that could not be trusted without the same rework.
-    ('bankEdgeS',     AG, 545, 1226, 'shore bank, water below — rim on top, earth below'),
-    ('bankCornerSE',  AG,  97, 1226, 'shore bank outer corner, water down and right'),
     # A CURRENT, FROM THE SOURCE. Ages draws moving water as its own animated
     # tile: plain water with pairs of pale dashes that step two pixels per
     # frame in the direction the water runs, four frames, looping. The sheet's
@@ -274,58 +238,17 @@ PICKS = [
 ]
 
 # Explicit dropped-colour overrides for specific PICKS, keyed by name — see
-# `quantise`'s own note. `bankEdgeS` has 6 source colours (rim: black, two
-# blues, a cream sparkle; earth: brown body, gold highlight) and only 4
-# slots.
-#
-# GROUND_KEEP forces which 4 survive. Ranked by raw pixel count the
-# automatic choice is brown+black (clear) plus two of {dark blue, light
-# blue, cream} tied at 32px each — and the ascending-tuple tie-break keeps
-# the two blues over the cream. Side by side with the source crop
-# (`oracle-ages-overworld.png @ 50,1200`) the cream sparkle is the single
-# most visually distinctive part of the rim, brighter than either blue, and
-# losing it is the one thing that actually reads as different from the
-# reference. Keeping it forces dropping the LIGHT blue instead — the dark
-# blue and black together already carry the "this is a rim, not open
-# ground" read, so the light blue is the more affordable loss of the three.
-#
-# GROUND_MERGE then aims the two colours GROUND_KEEP drops: the gold
-# highlight (#c88808, lum 140.5) sits almost exactly on the rim's light
-# blue by nearest-LUMINANCE (140.5 vs 141.2) and the automatic guess welded
-# a blue fleck into the middle of the earth course — send it to the earth
-# body instead. The light blue itself, now dropped, goes to dark blue
-# rather than to brown (nearer by raw luminance, 55.9 vs 74.2, but a blue
-# rim pixel turning earth-brown is a worse-looking guess than it staying a
-# duller blue).
-GROUND_KEEP = {
-    'bankEdgeS': [(248, 248, 192), (128, 80, 0), (0, 80, 176), (0, 0, 0)],
-}
-GROUND_MERGE = {
-    'bankEdgeS': {(200, 136, 8): (128, 80, 0), (32, 176, 248): (0, 80, 176)},
-}
+# `quantise`'s own note. None needs one today.
+GROUND_KEEP = {}
+GROUND_MERGE = {}
 
-# THE OTHER SIX ORIENTATIONS OF THE BANK, rotated or mirrored rather than
-# redrawn. This is still extraction, not authoring: every pixel comes from one
-# of the two PICKS above, reordered — see the CLAUDE.md note on compositing
-# being authorship, which this is not, because no two source tiles are ever
-# blended into one cell, only one tile's own pixels rotated or reflected. It
-# is sound specifically because the source's own lighting rule (pale rim
-# toward land, dark earth toward water) is rotationally consistent — turning
-# the bank a quarter-turn puts the rim on the new land-facing edge exactly
-# where a real capture of the bank at that angle would put it.
-#
-# (new name, source PICK name, op)
+# Orientations and phases derived from a PICK rather than picked: only one
+# tile's own pixels, reordered. (new name, source PICK name, op)
 ROT_CW, ROT_CCW, ROT_180, FLIP_H, FLIP_V = 'cw', 'ccw', '180', 'h', 'v'
 # A cyclic SHIFT, for animation phases. ('shift', dx, dy).
 def SHIFT(dx, dy):
     return ('shift', dx, dy)
 TRANSFORMS = [
-    ('bankEdgeN',    'bankEdgeS',    ROT_180),  # water above, land below
-    ('bankEdgeE',    'bankEdgeS',    ROT_CCW),  # water to the right, land left
-    ('bankEdgeW',    'bankEdgeS',    ROT_CW),   # water to the left, land right
-    ('bankCornerSW', 'bankCornerSE', FLIP_H),   # water down and left
-    ('bankCornerNE', 'bankCornerSE', FLIP_V),   # water up and right
-    ('bankCornerNW', 'bankCornerSE', ROT_180),  # water up and left
     # THE OTHER TWO WATER FRAMES ARE DERIVED, AND THAT IS STATED RATHER THAN
     # IMPLIED. The sheets are stitched MAPS, so every lake on them is captured
     # in one animation phase — 1376,168 and 1680,200 look like two frames and
@@ -363,92 +286,6 @@ def transform_grid(grid, op):
         _, dx, dy = op
         return [''.join(grid[(r - dy) % n][(c - dx) % n] for c in range(n)) for r in range(n)]
     raise SystemExit('rip-terrain: unknown transform op %r' % op)
-
-# --------------------------------------------------------------------------
-# THE SHORELINE RIM.
-#
-# docs/ART-BACKLOG.md's top entry: the natural pond on the Seasons spring map
-# (~1827,1066) has no bank tile at all. The land is untouched right up to the
-# water, and the whole transition is a dark, slightly irregular 1px line
-# drawn on the WATER side of the boundary — measured directly off that pond,
-# pixel by pixel: the line sits hard against the water fill and wobbles in
-# and out by a pixel rather than running dead straight.
-#
-# DERIVED, not picked. There is no clean 16x16 rectangle of "rim" to extract
-# from a hand-painted coastline that isn't tile-aligned — the same reason
-# waterS1/waterS2 above are a SHIFT of waterS0 rather than a second sheet
-# crop. This overwrites the border row or column of water's own already-
-# extracted sparkle (waterS0/1/2) with a 2-on/1-off tooth mask in palette
-# index 3 — the water palette's own darkest tone (`#10305c` in
-# gfx/palettes.js), which the extracted sparkle never uses, so the rim costs
-# no new colour. NOT the interior-ladder fault HANDOFF.md warns a "regular
-# pitch" checker cannot discriminate: that trap is a texture repeating across
-# a whole tiled FIELD; this is a boundary, drawn once per edge cell, the same
-# kind of feature `cliffTop`'s solid rim row already is. The mask is
-# phase-shifted a third per animation frame, so the teeth crawl gently along
-# the shore in step with water's own three-frame cycle instead of sitting
-# static while the water around them moves.
-#
-# Four straight edges (rim on the row/column facing land) and four outer
-# corners (rim on both, water confined to that corner), times 3 animation
-# frames = 24 grids. No inner-corner art, the same choice `BANK_EDGE_ART`
-# made when the bank existed — `tileEdgeArt` already degrades that case to
-# the single-edge fallback.
-_RIM_EDGE = {  # suffix -> (axis, index into the 16x16 grid)
-    'N': ('row', 0), 'S': ('row', 15), 'W': ('col', 0), 'E': ('col', 15),
-}
-_RIM_CORNER = {  # suffix -> the two edges it combines
-    'NW': ('N', 'W'), 'NE': ('N', 'E'), 'SW': ('S', 'W'), 'SE': ('S', 'E'),
-}
-
-
-def _rim_mask(n, frame):
-    return [(i + frame) % 3 != 2 for i in range(n)]  # 2 on, 1 off, phase-shifted
-
-
-def _apply_rim_row(grid, row, frame, force_col=None):
-    mask = _rim_mask(16, frame)
-    chars = list(grid[row])
-    for i, on in enumerate(mask):
-        if on or i == force_col:
-            chars[i] = '3'
-    grid[row] = ''.join(chars)
-
-
-def _apply_rim_col(grid, col, frame, force_row=None):
-    mask = _rim_mask(16, frame)
-    for i, on in enumerate(mask):
-        if on or i == force_row:
-            chars = list(grid[i])
-            chars[col] = '3'
-            grid[i] = ''.join(chars)
-
-
-RIM_PHASE = (0, 1, 2, 1)  # teeth crawl back and forth, as they did on the 3-frame water
-
-
-def build_water_rim(by_name):
-    frames = [by_name['waterP%d' % f][5] for f in range(4)]
-    _, _, sheet0, x0, y0, _ = by_name['waterP0']
-    out = []
-    for suffix, (axis, idx) in _RIM_EDGE.items():
-        for f in range(4):
-            grid = list(frames[f])
-            (_apply_rim_row if axis == 'row' else _apply_rim_col)(grid, idx, RIM_PHASE[f])
-            out.append(('waterRim%s%d' % (suffix, f),
-                        'water rim, %s edge, frame %d — derived from waterP%d, see the note above'
-                        % (suffix, f, f), sheet0, x0, y0, grid))
-    for suffix, (ed1, ed2) in _RIM_CORNER.items():
-        ax1, i1 = _RIM_EDGE[ed1]
-        ax2, i2 = _RIM_EDGE[ed2]
-        for f in range(4):
-            grid = list(frames[f])
-            (_apply_rim_row if ax1 == 'row' else _apply_rim_col)(grid, i1, RIM_PHASE[f], i2)
-            (_apply_rim_row if ax2 == 'row' else _apply_rim_col)(grid, i2, RIM_PHASE[f], i1)
-            out.append(('waterRim%s%d' % (suffix, f),
-                        'water rim, %s outer corner, frame %d — derived from waterP%d, see the note above'
-                        % (suffix, f, f), sheet0, x0, y0, grid))
-    return out
 
 # Props are a different shape of problem from ground, and need their own pass.
 #
@@ -812,23 +649,15 @@ def quantise(block, merge=None, keep=None):
     colours are ranked by a total order and every pixel is a direct lookup, so
     the output is byte-identical run to run.
 
-    A dropped colour falls back to nearest LUMINANCE, which is blind to hue —
-    `bankEdgeS`'s masonry highlight (a gold `#c88808`) sits almost exactly on
-    the rim's light-blue shade by that measure (140.5 vs 141.2) and the
-    automatic guess welded a blue speckle into the middle of the earth
-    course. `merge` overrides specific dropped colours to a specific kept one
+    A dropped colour falls back to nearest LUMINANCE, which is blind to hue.
+    `merge` overrides specific dropped colours to a specific kept one
     explicitly, the same fix `TOWN_MERGE` already uses for the same reason —
     see the note above it: "stated ... rather than merged by nearest
     luminance, so the choice is a decision somebody made and not an
     arithmetic accident."
 
     `keep` overrides which 4 colours survive, when the automatic top-4-by-
-    frequency choice throws out something a side-by-side with the source
-    shows is load-bearing. `bankEdgeS` ranked BY COUNT keeps two near-
-    identical blues (32px each) over the rim's bright cream sparkle (also
-    32px, lost on the tuple tie-break) — technically correct, but the sparkle
-    is the most visually distinctive part of the rim in the source crop, and
-    dropping it is the difference a side-by-side comparison actually catches.
+    frequency choice throws out something a side-by-side shows is load-bearing.
     """
     cnt = Counter(p for row in block for p in row)
     if keep:
@@ -1395,12 +1224,6 @@ def main():
         pals.append((newname, dict(pals)[srcname]))
         by_name[newname] = arts[-1]
 
-    water_keep = dict(pals)['fallBody0']
-    for name, note, sheet, x, y, grid in build_water_rim(by_name):
-        arts.append((name, note, sheet, x, y, grid))
-        pals.append((name, water_keep))
-        by_name[name] = arts[-1]
-
     for name, path, x, y, bg, colmap, note in QUADS:
         im = sheets.get(path)
         if im is None:
@@ -1599,9 +1422,9 @@ def main():
     with open(OUT, 'w') as f:
         f.write('\n'.join(lines))
     ncells = sum(b[1] * b[2] for b in TOWN) + sum(b[1] * b[2] for b in SP_TOWN)
-    print('emitted %d terrain tiles (%d ground, %d shoreline rim, %d props) and '
+    print('emitted %d terrain tiles (%d ground, %d props) and '
           '%d town blocks (%d cells, %d palettes) -> %s'
-          % (len(arts), len(PICKS) + len(TRANSFORMS), 32, len(PROPS), len(TOWN) + len(SP_TOWN), ncells,
+          % (len(arts), len(PICKS) + len(TRANSFORMS), len(PROPS), len(TOWN) + len(SP_TOWN), ncells,
              len(TOWN_PALETTES), OUT))
     for name, n in dropped:
         print('  note: %s had %d colours on the sheet, merged down to 4' % (name, n))

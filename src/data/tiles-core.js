@@ -11,6 +11,8 @@ import { TERRAIN_ART, TOWN_ART, TOWN_PALETTES, TOWN_BLOCKS, HORON_GROUND } from 
 import { registerPalettes, PALETTES } from '../gfx/palettes.js';
 import { DUNGEON_THEME_ART, installDungeonThemePalettes } from './tiles-dungeon-themes.js';
 import { STEPSTONE_ART, STEPSTONE_PALETTES } from './tiles-stepstones.js';
+import { CLIFF_ART, CLIFF_PALETTES } from './tiles-cliffs.js';
+import { DRESS_ART, DRESS_PALETTES } from './tiles-dungeon-dress.js';
 import { MAKU_PALETTES, MAKU_TILE_ART, MAKU_GROVE } from './tiles-maku.js';
 import { TORRENT_PUSH, TORRENT_ANIM_RATE, RIPTIDE_ANIM_RATE, WHIRLPOOL_ANIM_RATE, SEAWEED_ANIM_RATE, BELT_ANIM_RATE } from './feel.js';
 
@@ -858,24 +860,6 @@ const HAND_ART = {
     333333333333333.`,
 
   // ---- transitions --------------------------------------------------------
-  caveMouth: `
-    3333333333333333
-    3222222222222223
-    3221111111111223
-    3211133333311123
-    3211333333331123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3213333333333123
-    3211333333331123
-    3221133333311223
-    3333333333333333`,
-
   stairsDown: `
     3333333333333333
     1111111111111111
@@ -1333,7 +1317,7 @@ const HAND_ART = {
 // The dungeon themes, by the suffix every one of their tiles carries.
 const THEME_NAMES = ['Grotto', 'Coral', 'Bog', 'Cistern', 'Wood', 'Salt', 'Palace', 'Abyss', 'Eyrie', 'AbyssIce'];
 
-const ART = { ...HAND_ART, ...TERRAIN_ART, ...DUNGEON_THEME_ART, ...TOWN_ART, ...MAKU_TILE_ART, ...STEPSTONE_ART };
+const ART = { ...HAND_ART, ...TERRAIN_ART, ...DUNGEON_THEME_ART, ...TOWN_ART, ...MAKU_TILE_ART, ...STEPSTONE_ART, ...CLIFF_ART, ...DRESS_ART };
 
 
 // The houses' tiledefs (S215). `layered` names the pieces cut as two layers.
@@ -1958,14 +1942,14 @@ function installTownBlocks() {
 /** tiledef name -> the ground material it is made of. */
 const GROUND_MATERIAL = {
   grass: 'grass', grassTuft: 'grass', grassClump: 'grass',
-  grassDark: 'grassdk', tallgrass: 'grassdk',
+  grassDark: 'grassdk', grassTuftDk: 'grassdk', tallgrass: 'grassdk',
   sand: 'sand', sandRipple: 'sand',
   sandWet: 'sandwet', sandDeep: 'sandwet',
   mud: 'bog', grassBog: 'bog', grassTuftBog: 'bog',
   rockFloor: 'stone', rockFloorDk: 'stonedk',
   rockFloorRust: 'rust', sandRust: 'rust',
-  rockFloorCoral: 'coral', sandCoral: 'coral', coralStep: 'coral',
-  saltFlat: 'marble', saltCrust: 'marble',
+  rockFloorCoral: 'coral', sandCoral: 'coralsand', coralStep: 'coral',
+  saltFlat: 'marble', saltCrust: 'saltcrust',
 };
 
 // TIDE TILES DELIBERATELY CARRY NO MATERIAL. `sandbar`, `tidePool`, `shoal`,
@@ -1980,6 +1964,7 @@ const FRINGE_REP = {
   grass: 'grass', grassdk: 'grassDark', sand: 'sand', sandwet: 'sandWet',
   bog: 'mud', stone: 'rockFloor', stonedk: 'rockFloorDk',
   rust: 'rockFloorRust', coral: 'rockFloorCoral', marble: 'saltFlat',
+  coralsand: 'sandCoral', saltcrust: 'saltCrust',
 };
 
 // [carrier, intruder], commonest first. Counted off the real world at all three
@@ -1993,6 +1978,11 @@ const FRINGE_PAIRS = [
   ['stonedk', 'sand'], ['coral', 'sand'], ['coral', 'stone'],
   ['marble', 'sandwet'], ['bog', 'sand'], ['grass', 'grassdk'],
   ['rust', 'sand'], ['grass', 'sandwet'],
+  // The two regions floored in one ramp's two textures (S258): bare squares
+  // of the one in the other until now.
+  ['coral', 'coralsand'], ['marble', 'saltcrust'],
+  ['coralsand', 'sand'], ['coralsand', 'stone'],
+  ['saltcrust', 'sand'], ['saltcrust', 'sandwet'],
 ];
 
 /** A 16x16 art string as a list of 16 row strings. */
@@ -2142,63 +2132,11 @@ export function installCoreTiles() {
   // The themed dungeon tiles bring their own colours off the cartridge, and
   // the tiledefs below name them. Must run before registerTiles.
   installDungeonThemePalettes();
-  // THE BANK. Installed rather than added to gfx/palettes.js's own hand-tuned
-  // ramps for the same reason TOWN_PALETTES is: this is new art with no
-  // existing hand-drawn tile to preserve the colours of, so it carries the
-  // cartridge's own extracted values — see tools/rip-terrain.py's PICKS note
-  // on `bankEdgeS`/`bankCornerSE`. Two palettes, not one, because the straight
-  // edges and the outer corners kept different four-colour sets off the
-  // source (the corner's window has more rim, less earth) and a tiledef binds
-  // exactly one palette. Both keep the rim's cream sparkle over one of its
-  // two blues — `GROUND_KEEP` in the ripper — because a side-by-side with the
-  // source crop showed it as the rim's most distinctive feature, lost by the
-  // automatic top-4-by-count choice on a tie-break.
-  registerPalettes({
-    bank: ['#f8f8c0', '#805000', '#0050b0', '#000000'],
-    bankCorner: ['#f8f8c0', '#20b0f8', '#0050b0', '#000000'],
-  });
+  registerPalettes(CLIFF_PALETTES);
+  registerPalettes(DRESS_PALETTES);
   tileSheet.add(ART, 'stone');
   // Animation frames are art without being tiles in their own right.
   declareAnimArt(Object.keys(ART));
-
-  // Shared by every LAND tile that wants a bank against water — the source
-  // draws the same earthen bank under grass and under dune sand alike (see
-  // rip-terrain.py's PICKS note), so this is one object every land family
-  // below points `edgeArt` at, not one per material.
-  const BANK_EDGE_ART = {
-    up: 'bankEdgeN', down: 'bankEdgeS', left: 'bankEdgeW', right: 'bankEdgeE',
-    cornerUpLeft: 'bankCornerNW', cornerUpRight: 'bankCornerNE',
-    cornerDownLeft: 'bankCornerSW', cornerDownRight: 'bankCornerSE',
-  };
-
-  // THE SHORELINE RIM. docs/ART-BACKLOG.md's top entry, now landed: a natural
-  // shore has no bank tile at all (S21/S26 both tried a bank; both picks
-  // turned out to be a built pool's retaining wall). The land is untouched
-  // and the water draws a dark scalloped 1px rim along whichever of its own
-  // edges face land — the opposite of `BANK_EDGE_ART` in every sense but the
-  // machinery: the substitution lives on WATER, not on the land tiles beside
-  // it, and `tools/rip-terrain.py`'s `build_water_rim` derives the 24 pieces
-  // (4 edges + 4 outer corners x 3 animation frames) from water's own already
-  // -extracted sparkle rather than picking a rectangle off a sheet.
-  //
-  // This is the object that made the shore restorable at all: `Room.artAt`'s
-  // edge substitution used to be applied to the STATIC render path only, and
-  // `waterS` is animated, so an `edgeArt` here was silently ignored — see
-  // `Room.animArtAt` in src/world/room.js. That is fixed; this is what it was
-  // fixed for.
-  const WATER_RIM_ART = {
-    up: 'waterRimN', down: 'waterRimS', left: 'waterRimW', right: 'waterRimE',
-    cornerUpLeft: 'waterRimNW', cornerUpRight: 'waterRimNE',
-    cornerDownLeft: 'waterRimSW', cornerDownRight: 'waterRimSE',
-  };
-  // Each names a tiledef with its OWN 3-frame `anim`, resolved through
-  // `Room.animArtAt` rather than the water tile's frames — see the block
-  // comment on `waterS` below for why only shallow water carries the rim.
-  const rimTile = (suffix) => ({
-    art: ART['waterRim' + suffix + '0'], pal: 'water',
-    anim: ['waterRim' + suffix + '0', 'waterRim' + suffix + '1', 'waterRim' + suffix + '2', 'waterRim' + suffix + '3'],
-    animRate: 13,
-  });
 
   const TILE_DEFS = {
     void: { art: ART.void, pal: 'abyss', flags: F.VOID | F.SOLID },
@@ -2215,67 +2153,16 @@ export function installCoreTiles() {
     // colours and a tonal seam appears wherever two of them meet. The rate was
     // settled by looking at 1-in-4 (busy), 1-in-7 (a meadow) and 1-in-12
     // (accidental) side by side at room scale.
-    // THE SHORE. Land bordering water no longer stops at a flat colour seam —
-    // `family`+`edgeAgainst` fire `edgeArt` only when the neighbour actually
-    // resolves to 'water' (grass next to sand or mud stays the hard rectangle
-    // docs/ART-BACKLOG.md tracks separately; only the land/water join is done).
-    // The bank tiles themselves are plain walkable ground — no flags of their
-    // own — because they replace grass at the edge cell, not add an obstacle.
-    bankEdgeN: { art: ART.bankEdgeN, pal: 'bank' },
-    bankEdgeS: { art: ART.bankEdgeS, pal: 'bank' },
-    bankEdgeE: { art: ART.bankEdgeE, pal: 'bank' },
-    bankEdgeW: { art: ART.bankEdgeW, pal: 'bank' },
-    bankCornerNW: { art: ART.bankCornerNW, pal: 'bankCorner' },
-    bankCornerNE: { art: ART.bankCornerNE, pal: 'bankCorner' },
-    bankCornerSW: { art: ART.bankCornerSW, pal: 'bankCorner' },
-    bankCornerSE: { art: ART.bankCornerSE, pal: 'bankCorner' },
-
-    // See WATER_RIM_ART above. Plain walkable-water tiledefs — `edgeArt`
-    // substitution never touches flags, only the pixels drawn, so these carry
-    // none of their own; `waterS` below is what actually sits in a room grid.
-    waterRimN: rimTile('N'), waterRimS: rimTile('S'),
-    waterRimE: rimTile('E'), waterRimW: rimTile('W'),
-    waterRimNW: rimTile('NW'), waterRimNE: rimTile('NE'),
-    waterRimSW: rimTile('SW'), waterRimSE: rimTile('SE'),
-
-    // THE SHORE BANK IS OFF, AND THE ART IS THE REASON — read this before
-    // turning it back on. `bankEdgeS` was extracted from Ages at 545,1226,
-    // which S21 believed was "a garden pool's shore". It is not. It is the
-    // BRICK RETAINING WALL of an ornamental walled pool: brown courses with
-    // dark mortar lines and a white stone coping above the water. Rotated into
-    // `bankEdgeE`/`bankEdgeW` those courses stand on end, and every shoreline
-    // in the game — 8,536 cells across all 120 screens — drew as a wooden
-    // ladder laid on the ground.
-    //
-    // The irony is that S21 rejected the 1400,1900 crop for being exactly this
-    // (its note says "Ambi's moat, a lock-puzzle canal... its bank is walled
-    // masonry") and then picked a second walled pool 1,300 pixels away. A
-    // built wall is what an Oracle sheet mostly SHOWS at a water's edge,
-    // because ornamental pools are where the artists drew a deliberate edge;
-    // a natural lake in these games generally has no bank tile at all — the
-    // grass simply meets the water.
-    //
-    // So the hard boundary is back, which is the look the source actually has
-    // in most places, and `docs/ART-BACKLOG.md`'s straight-edge entry is open
-    // again. The tiledefs and the `tileEdgeArt` machinery are LEFT IN PLACE
-    // and are correct — `cliffTop` still uses them — so rewiring this is
-    // adding `family`/`edgeAgainst` back to these three tiles once a genuine
-    // natural shore has been found and screenshotted. Do not restore it
-    // without doing that; the machinery was never the problem.
-    // `family: 'shore'` is read by `waterS`'s own `edgeAgainst` below — the
-    // rim lives on the WATER cell, so this is what lets water tell a natural
-    // beach apart from a neighbour it should not grow a rim against (cliff,
-    // rock floor, a dungeon floor). Draw-time only, exactly like `edgeArt`
-    // itself: nothing the simulation reads moves.
+    // THE SHORE is drawn by src/world/cliffs.js on any open ground beside water
+    // (S258), so no ground tile names an edge for it.
     grass: {
       art: ART.grass, pal: 'grass', variants: ['grassClump', 'grassTuft'], variantOdds: 7,
-      family: 'shore',
     },
     grassTuft: { art: ART.grassTuft, pal: 'grass' },
+    grassTuftDk: { art: ART.grassTuft, pal: 'grassdk' },   // the same tuft on the wood's dark floor
     grassClump: { art: ART.grassClump, pal: 'grass' },
     grassDark: {
       art: ART.grass, pal: 'grassdk', variants: ['grassClump', 'grassTuft'], variantOdds: 7,
-      family: 'shore',
     },
     // The extracted `flowers` is a transparent prop rather than a filled ground
     // tile, so it needs a base drawn under it like `bush` and `rock` do. Still
@@ -2283,11 +2170,11 @@ export function installCoreTiles() {
     flowers: { art: ART.flowers, pal: 'grass', underArt: 'grass' },
     flowersDark: { art: ART.flowers, pal: 'grassdk', underArt: 'grassDark' },
     tallgrass: { art: ART.tallgrass, pal: 'grassdk', flags: F.TALLGRASS },
-    sand: { art: ART.sand, pal: 'sand', family: 'shore' },
-    sandWet: { art: ART.sandWet, pal: 'sandwet', family: 'shore' },
-    sandRipple: { art: ART.sandRipple, pal: 'sand', family: 'shore' },
+    sand: { art: ART.sand, pal: 'sand' },
+    sandWet: { art: ART.sandWet, pal: 'sandwet' },
+    sandRipple: { art: ART.sandRipple, pal: 'sand' },
     sandDeep: { art: ART.sand, pal: 'sandwet', flags: F.SLOW },
-    mud: { art: ART.mud, pal: 'bog', flags: F.SLOW, family: 'shore' },
+    mud: { art: ART.mud, pal: 'bog', flags: F.SLOW },
     rockFloor: { art: ART.rockFloor, pal: 'stone' },
     rockFloorDk: { art: ART.rockFloor, pal: 'stonedk' },
     // Regional palette variants. Same art, different colours — this is how the
@@ -2296,7 +2183,6 @@ export function installCoreTiles() {
     rockFloorCoral: { art: ART.rockFloor, pal: 'coral' },
     grassBog: {
       art: ART.grass, pal: 'bog', variants: ['grassClump', 'grassTuft'], variantOdds: 7,
-      family: 'shore',
     },
     grassTuftBog: { art: ART.grassTuft, pal: 'bog' },
     saltFlat: { art: ART.sandRipple, pal: 'marble' },
@@ -2306,25 +2192,11 @@ export function installCoreTiles() {
     sandRust: { art: ART.sand, pal: 'rust' },
 
     // --- water (concrete) ---
-    // `family: 'water'` on the ordinary sea/lake water only — reef and abyss
-    // water keep their own rocky shoreline treatment (rockFloor) and are
-    // deliberately NOT tagged, so grass's bank never tries to grow along a
-    // reef edge with the wrong art.
-    //
-    // ONLY `waterS` carries `edgeAgainst`/`edgeArt`, not `waterD` too. The
-    // rim pieces are derived from waterS's OWN sparkle and bind `pal: 'water'`
-    // (see WATER_RIM_ART above); `waterD` draws in `pal: 'deep'`, a visibly
-    // darker ramp, and `Room.palFor` looks up a substituted art's OWN palette
-    // rather than the cell's — so a deep-water rim would draw the shallow
-    // palette's colours in a ring around every drop-off, a seam worse than
-    // the hard edge it replaced. A coast is land -> shallow -> deep in this
-    // game already; the land/water join is always against `waterS`.
     waterS: {
-      art: ART.waterP0, pal: 'water', flags: F.WATER, family: 'water',
+      art: ART.waterP0, pal: 'water', flags: F.WATER,
       anim: ['waterP0', 'waterP1', 'waterP2', 'waterP3'], animRate: 13,
-      edgeAgainst: 'shore', edgeArt: WATER_RIM_ART,
     },
-    waterD: { art: ART.waterD0, pal: 'deep', flags: F.DEEP, family: 'water', anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 13 },
+    waterD: { art: ART.waterD0, pal: 'deep', flags: F.DEEP, anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 13 },
     waterSReef: { art: ART.waterP0, pal: 'reef', flags: F.WATER, anim: ['waterP0', 'waterP1', 'waterP2', 'waterP3'], animRate: 13 },
     waterDReef: { art: ART.waterD0, pal: 'reef', flags: F.DEEP, anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 13 },
     waterAbyss: { art: ART.waterD0, pal: 'abyss', flags: F.DEEP, anim: ['waterD0', 'waterD1', 'waterD2', 'waterD3'], animRate: 16 },
@@ -2344,15 +2216,15 @@ export function installCoreTiles() {
     //
     // It is NOT a substitute for real sea inside the world. Anywhere the player
     // can reach, use `waterD` and let the Flippers mean something.
-    openSea: { art: ART.seaD0, pal: 'deep', flags: F.DEEP | F.SOLID, family: 'water', anim: ['seaD0', 'seaD1', 'seaD2', 'seaD3'], animRate: 13 },
+    openSea: { art: ART.seaD0, pal: 'deep', flags: F.DEEP | F.SOLID, anim: ['seaD0', 'seaD1', 'seaD2', 'seaD3'], animRate: 13 },
     foamN: { art: ART.foamN, pal: 'water', flags: F.WATER },
 
     // ORACLE OF AGES' WATERFALL (S252 comparison; rip-terrain.py's fall*
     // picks). Nothing in the shipped world places one yet. Falling water is
     // not walked on, so both are solid; `waterfallTop` is the piece under a
     // dark cliff lip, `waterfall` the body, which tiles down any height.
-    waterfall: { art: ART.fallBody0, pal: 'water', flags: F.SOLID, anim: ['fallBody0', 'fallBody1', 'fallBody2', 'fallBody3'], animRate: 8 },
-    waterfallTop: { art: ART.fallCap0, pal: 'water', flags: F.SOLID, anim: ['fallCap0', 'fallCap1', 'fallCap2', 'fallCap3'], animRate: 8 },
+    waterfall: { art: ART.fallBody0, pal: 'water', flags: F.SOLID, cutsWall: true, anim: ['fallBody0', 'fallBody1', 'fallBody2', 'fallBody3'], animRate: 8 },
+    waterfallTop: { art: ART.fallCap0, pal: 'water', flags: F.SOLID, cutsWall: true, anim: ['fallCap0', 'fallCap1', 'fallCap2', 'fallCap3'], animRate: 8 },
 
     // --- riptides ---------------------------------------------------------
     // Deep water that moves. `push` is px/f and is applied to anything
@@ -2561,9 +2433,9 @@ export function installCoreTiles() {
     // renderer now puts the lip on the top row of every mass by looking at the
     // neighbours, so no room grid changes and no author has to remember. See
     // `Room.artAt` for why off the edge of the screen counts as the same mass.
-    cliff: { art: ART.cliff, pal: 'stone', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffTop: { art: ART.cliffTop, pal: 'stone', flags: F.SOLID, family: 'cliff' },
-    cliffDk: { art: ART.cliff, pal: 'stonedk', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
+    cliff: { art: ART.cliff, pal: 'stone', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffTop: { art: ART.cliffTop, pal: 'stone', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffDk: { art: ART.cliff, pal: 'stonedk', flags: F.SOLID, family: 'cliff', wall: 'talus' },
     // `cliffSandTop`, not the shared `cliffTop` above: found placing the
     // outdoor Reefseed grove (item-reuse, docs/prompts/STATE.md) —
     // `cliffSand`'s own BODY has carried `pal: 'sand'` since before this
@@ -2589,12 +2461,12 @@ export function installCoreTiles() {
     // sea uses this same sand fringe, so `drownWallSand` is the right bar
     // for a coastal grove in ANY region — this is a shore palette, not a
     // dunes one.
-    cliffSandTop: { art: ART.cliffTop, pal: 'sand', flags: F.SOLID, family: 'cliff' },
-    cliffSand: { art: ART.cliff, pal: 'sand', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffSandTop' } },
-    cliffRust: { art: ART.cliff, pal: 'rust', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffCoral: { art: ART.cliff, pal: 'coral', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffMarble: { art: ART.cliff, pal: 'marble', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
-    cliffAbyss: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' } },
+    cliffSandTop: { art: ART.cliffTop, pal: 'sand', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffSand: { art: ART.cliff, pal: 'sand', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffRust: { art: ART.cliff, pal: 'rust', flags: F.SOLID, family: 'cliff', wall: 'spring' },
+    cliffCoral: { art: ART.cliff, pal: 'coral', flags: F.SOLID, family: 'cliff', wall: 'coral' },
+    cliffMarble: { art: ART.cliff, pal: 'marble', flags: F.SOLID, family: 'cliff', wall: 'ridge' },
+    cliffAbyss: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', wall: 'night' },
     // Outdoor bombable walls. dWallCracked is the indoor equivalent; these let
     // an overworld region be gated on Bombs, which GAME-PLAN.md asks for and
     // nothing outdoors could express before.
@@ -2762,10 +2634,10 @@ export function installCoreTiles() {
     // so no lip is drawn along the seam between them and the mouth reads as
     // having been cut into the rock rather than parked under it.
     //
-    // The palette variants are the same trick every cliff and every ledge here
-    // already uses. A grey arch inside a sand-coloured cliff or a coral one is
-    // the giveaway that the tile came from somewhere else, so each region's
-    // mouth carries its own cliff's ramp — darker, because it is a hole.
+    // Since S258 the art is Holodrum's own cave (metatile $e8) and out of doors
+    // a mouth, a crack and a ledge are drawn in the region's own rock
+    // (`Room.palFor`, src/world/cliffs.js), so the `pal` here is only what a
+    // room indoors would use.
     caveMouth: { art: ART.caveMouth, pal: 'stonedk', flags: F.SOLID | F.WARP, mask: 0, family: 'cliff' },
     caveMouthSolid: { art: ART.caveMouth, pal: 'stonedk', flags: F.SOLID, family: 'cliff' },
     caveMouthSand: { art: ART.caveMouth, pal: 'sandwet', flags: F.SOLID | F.WARP, mask: 0, family: 'cliff' },
@@ -2775,15 +2647,16 @@ export function installCoreTiles() {
     // Drowned Shore is lit, then the cave mouth its beam shows. A story gate
     // (`openFlag`); the room lists the warp on this cell from the start, inert
     // until the tile under it carries F.WARP, as the Palace Porch's hatch does.
-    cliffAbyssCove: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', edgeArt: { up: 'cliffTop' },
+    cliffAbyssCove: { art: ART.cliff, pal: 'abyss', flags: F.SOLID, family: 'cliff', wall: 'night',
       openFlag: 'lighthouseLit', openTo: 'caveMouthAbyss' },
     // A HOLLOW IS NOT A CAVE. Tidewatch's Maku Tree is entered through a gap in
     // the tree line at the top of the square — the room data has said so since
     // it was laid out — and it was drawn with the grey stone cave arch, so the
     // village had a rock doorway standing in a row of oaks with no rock
-    // anywhere near it. Same silhouette, the dead-oak ramp, and the tree line's
-    // own canopy showing through: a hollow trunk instead of a quarry.
-    treeHollow: { art: ART.caveMouth, pal: 'treeoakdd', flags: F.SOLID | F.WARP, mask: 0 },
+    // anywhere near it. Since S258 it is the cartridge's own hollow: metatile
+    // $e9, the cave's opening with its top half in the leaves' palette.
+    treeHollow: { art: ART.treeHollow, pal: 'treeHollow', flags: F.SOLID | F.WARP, mask: 0, underArt: 'treeHollowU', underExact: true },
+    treeHollowU: { art: ART.treeHollowU, pal: 'treeHollowU', layerOf: 'treeHollow' },
     stairsDown: { art: ART.stairsDown, pal: 'stone', flags: F.WARP | F.STAIRS },
     // One-way ledges. Since S238 the art is Seasons' own drop ledge for each
     // way (cliffTiles.s @overworld: $cf down, $2a up, $28 right, $27 left —
@@ -2900,6 +2773,7 @@ export function installCoreTiles() {
       lockN: 'gKeyN', lockS: 'gKeyS', lockE: 'gKeyE', lockW: 'gKeyW',
       shutN: 'gShutN', shutS: 'gShutS', shutE: 'gShutE', shutW: 'gShutW',
       bossN: 'gBossN', bossS: 'gShutS',
+      faces: true,
     } },
     dWallGrottoX: { art: ART.dWallCracked, pal: 'gRingN', flags: F.SOLID | F.BOMBABLE },
     dBlockGrotto: { art: ART.gBlock, pal: 'gBlock', flags: F.SOLID },
@@ -2983,11 +2857,13 @@ export function installCoreTiles() {
       TL: 'cRingTL', TR: 'cRingTR', BL: 'cRingBL', BR: 'cRingBR',
       N: 'cRingN', S: 'cRingS', W: 'cRingW', E: 'cRingE',
       jNW: 'cJambNW', jNE: 'cJambNE', jSW: 'cJambSW', jSE: 'cJambSE',
+      jWN: 'cJambWN', jWS: 'cJambWS', jEN: 'cJambEN', jES: 'cJambES',
       // Its own doors (S236), the Explorer's Crypt's $70-$7b in its colour;
       // it had borrowed the Grotto's.
       lockN: 'cKeyN', lockS: 'cKeyS', lockE: 'cKeyE', lockW: 'cKeyW',
       shutN: 'cShutN', shutS: 'cShutS', shutE: 'cShutE', shutW: 'cShutW',
       bossN: 'cBossN', bossS: 'cShutS',
+      faces: true,
     } },
     dWallCoralX: { art: ART.dWallCracked, pal: 'cRingN', flags: F.SOLID | F.BOMBABLE },
     dBlockCoral: { art: ART.cBlock, pal: 'cBlock', flags: F.SOLID },
@@ -3026,6 +2902,8 @@ export function installCoreTiles() {
     dWallBog: { art: ART.bFill, pal: 'bFill', flags: F.SOLID, ring: {
       TL: 'bRingTL', TR: 'bRingTR', BL: 'bRingBL', BR: 'bRingBR',
       N: 'bRingN', S: 'bRingS', W: 'bRingW', E: 'bRingE',
+      jNW: 'bJambNW', jNE: 'bJambNE', jSW: 'bJambSW', jSE: 'bJambSE',
+      jWN: 'bJambWN', jWS: 'bJambWS', jEN: 'bJambEN', jES: 'bJambES',
       lockN: 'bKeyN', lockS: 'bKeyS', lockE: 'bKeyE', lockW: 'bKeyW',
       shutN: 'bShutN', shutS: 'bShutS', shutE: 'bShutE', shutW: 'bShutW',
       // Inside the boss's own room the door behind you reads as the shutter
@@ -3045,6 +2923,8 @@ export function installCoreTiles() {
     dExitBog: { art: ART.bArch2, pal: 'bArch2', flags: F.WARP },
     dPillarBogW: { art: ART.bArch1, pal: 'bArch1', flags: F.SOLID, ringWall: true },
     dPillarBogE: { art: ART.bArch3, pal: 'bArch3', flags: F.SOLID, ringWall: true },
+    ...Object.fromEntries(['bJambNW', 'bJambNE', 'bJambSW', 'bJambSE', 'bJambWN', 'bJambWS', 'bJambEN', 'bJambES',
+      'cJambWN', 'cJambWS', 'cJambEN', 'cJambES'].map(n => [n, { art: ART[n], pal: n, flags: F.SOLID }])),
     bRingTL: { art: ART.bRingTL, pal: 'bRingTL', flags: F.SOLID },
     bRingTR: { art: ART.bRingTR, pal: 'bRingTR', flags: F.SOLID },
     bRingBL: { art: ART.bRingBL, pal: 'bRingBL', flags: F.SOLID },

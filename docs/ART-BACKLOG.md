@@ -213,7 +213,16 @@ opinion about whether a sprite was drawn or extracted, or whether it sits with
 the art beside it. This one ends with a person looking.
 
 
-## THE SHORE HAS A RIM (S27) — LANDED
+## THE SHORE AND THE CLIFFS ARE THE CARTRIDGE'S (S258) — LANDED
+
+Both shore entries below are history. The rim, the earthen banks and their
+`family:` matching are gone; `src/world/cliffs.js` draws every shoreline and
+cliff from `src/data/tiles-cliffs.js` (`tools/rip-cliffs.py`), in every region
+and at every sea. Known leftovers: a lawn cell at a yard's inner corner keeps
+one hard edge, and a tree beside the three-wide cliff on screen 3,6 is cut in
+half by it.
+
+## THE SHORE HAS A RIM (S27) — superseded by the entry above
 
 **Done as of S27.** `docs/NEXT-SESSION.md`'s S27 entry has the full account;
 this is the short version for anyone landing on this file first.
@@ -256,7 +265,7 @@ under "What is still open" there is the live one.
 
 ---
 
-## THE SHORE WAS BANKED (S21) — superseded by the entry above
+## THE SHORE WAS BANKED (S21) — superseded (S258)
 
 `node tools/rip-terrain.py`'s PICKS gained `bankEdgeS`/`bankCornerSE` (the
 other 6 orientations are rotations/mirrors of those two — see `TRANSFORMS`),
