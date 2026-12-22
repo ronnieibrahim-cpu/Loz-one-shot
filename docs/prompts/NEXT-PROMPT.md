@@ -22,12 +22,10 @@
 - The D5 -> D6 play guide (docs/briefs/s252/PLAY-D5-TO-D6.md) is still
   unplayed; their play notes win over everything below.
 - S258 redrew every cliff and shore outdoors and dressed the dungeons' doors
-  and walls. It sits on claude/beautiful-allen-53z2ub, not on main, until the
-  human says.
+  and walls. The human saw the pictures and had it merged to main.
 
 ## The task
-1. Ask the human, once, for their answers on S258's look and the S256
-   changes (overrule any; the carpets included — re-run tools/oneshot/dress-dungeons.mjs's inverse by
+1. Ask the human, once, for their answers on the S256 changes (overrule any; the carpets included — re-run tools/oneshot/dress-dungeons.mjs's inverse by
    turning `:` back to `.` if they say no) and for play notes.
 2. Fix the notes in order (rotation (i)).
 

@@ -2,7 +2,7 @@
 
 Branch claude/beautiful-allen-53z2ub. The human asked for an adversarial
 review, fidelity to the source first, then bugs, content, assets, world, NPCs
-and art. NOT merged to main and no pull request: theirs to ask for.
+and art. Merged to main at the human's word ("move everything to main").
 
 ### Method (worth repeating)
 Both cartridges' real rooms were RENDERED from oracles-disasm (tilesets +
